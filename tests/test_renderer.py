@@ -234,8 +234,9 @@ class TestCoverLetterAndStylingOverrides:
         css = extract_style_css(rendered)
         idx_name = body.index("<h1>Alex Morgan</h1>")
         idx_contact = body.index("alex@example.com | +65 9000 0000 | Singapore")
-        idx_headline = body.index("<em>Data Engineer</em>")
+        idx_headline = body.index('<p class="headline">Data Engineer</p>')
         assert idx_name < idx_contact < idx_headline
+        assert "font-style: italic;" in css
         assert "margin: 12.7mm 12.7mm 12.7mm 12.7mm;" in css
         assert "line-height: 1.25;" in css
         assert "border-bottom: 1px solid #444444;" in css

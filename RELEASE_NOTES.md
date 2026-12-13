@@ -1,5 +1,54 @@
 # Release Notes — `mdcv2pdf` (`cv2pdf`)
 
+## v0.2.1 — MVP 2.1 (Stage 2 Polish: Entry-Boundary Pagination, Header Inline Markdown & Single-Line Entry Headings)
+
+**Release Date:** 2026-12-13  
+**Tag:** `v0.2.1`  
+**Verification:** 266 automated `pytest` tests passing (zero failures, zero skipped)
+
+### Highlights & Fixes
+- **Strict Entry-Boundary Page Breaks (`models.py`, `pdf_renderer.py`, `templates/`):**
+  - Added immutable `EntryGroup`, `GroupedSectionBlock`, and `Section.grouped_blocks` (keeping `Section.blocks` 100% backward-compatible) to pair every `Entry` with its immediately following child blocks across all sections.
+  - Wrapped every `EntryGroup` in `<div class="entry-group">...</div>` and added CSS Paged Media break rules (`h2`, `.entry-group`, `.entry-heading`, `li`) across all built-in templates.
+  - Added deterministic, bounded (64-pass), zero-drift in-memory pagination enforcement inside `PyMuPdfBackend` (instrumenting an in-memory HTML copy with `id` attributes only — zero extra DOM tags, 0.00 pt vertical drift, and leaving the written intermediate `.html` 100% untouched):
+    - Entries that fit on one page are moved intact to the next page rather than split mid-entry.
+    - Section `<h2>` headings move together with their first entry/block so headings are never orphaned at the bottom of a page.
+    - Oversized (>1-page) entries stay attached to their heading and break strictly between bullet items (never mid-bullet, with no repeated heading).
+    - Preserves `page.wrap_contents()` margin-box furniture and byte-identical PDF determinism; emits clear warnings on `PdfRenderResult.pagination_warnings` / `stderr` if max passes is reached.
+- **Headline & Contact Inline Markdown Rendering (`parser.py`, `models.py`, `templates/`):**
+  - Document headlines and contact lines now parse through `render_inline(...)` with exact 1-indexed physical line validation (`file:line` diagnostics, exit code `2` on unclosed markers or unsafe URL schemes such as `javascript:`).
+  - Exposed `headline_html` and `contact_line_htmls` on `Header` and `Document` (preserving raw plain `headline` and `contact_lines`), and updated all built-in templates to render formatted italics, bold, code, and clickable `https://` / `mailto:` links with zero literal asterisks and zero nested `<em><em>`.
+- **Single-Line Entry Headings & Dates (`templates/`):**
+  - Upgraded multi-column CV templates (`classic`, `modern`, `compact`) to native CSS 2.1 `<table class="entry-heading">` rows so entry titles and right-aligned dates/locations share the same top baseline with zero horizontal overlap and zero orphaning across short, medium, and long entries.
+  - Rendered inline-style single-line entry headings cleanly with CSS spacing and zero injected literal punctuation in HTML `<body>`.
+- **Documentation (`README.md`, `FAQ.md`):**
+  - Added worked **"Changing Fonts via CLI"** examples (`--font` for installed system fonts, CSS fallback stacks, offline local `.ttf`/`.otf` files, `--font-size`/`--line-height` tuning, and `fc-list`) and documented entry-boundary pagination and header inline Markdown.
+
+### Quick Start
+```bash
+pip install -r requirements.txt
+pip install --no-build-isolation --no-deps -e .
+
+cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml
+# Wrote out/alex-morgan-cv.html
+# Wrote out/alex-morgan-cv.pdf (1 page)
+
+cv2pdf examples/alex-morgan-cv.md --template classic --font "DejaVu Sans" --font-size 9.5pt --line-height 1.25
+```
+
+### Release Assets & SHA-256 Checksums (`v0.2.1`)
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `mdcv2pdf-0.2.1-portable.zip` | 61,458 | `26448827d927af8586f386c45d2a5eed78dfa77dcd278adf1b136255fe7ae447` |
+| `mdcv2pdf-0.2.1-py3-none-any.whl` | 37,531 | `b4d62290c6fc77e4a0500a291c4fa3bb5607e0240e6c4d876093476ea451475b` |
+| `mdcv2pdf-0.2.1.tar.gz` | 39,434 | `bfe312a0d1b81d8877ef0d81910aa65669b6a165cee67795c6970df1f9b90ee3` |
+
+### Next Stage
+- **MVP 3 (`v0.3.0` — Stage 3: Optional Fallback Backend & CLI Batch):** Optional WeasyPrint fallback backend (`pdf_backend: weasyprint` declared in template `defaults.yaml`) and CLI multi-file batch conversion (`--out-dir`).
+
+---
+
 ## v0.2.0 — MVP 2 (Stage 2: PyMuPDF Offline PDF Rendering)
 
 **Release Date:** 2026-12-13  

@@ -93,6 +93,9 @@ class PdfBackend(Protocol):
     def render(self, html: str, document: Document, config: ResolvedConfig) -> PdfOutput: ...
 
 
+_LEAF_CONTENT_KINDS = frozenset({"h2", "entry_heading", "li", "block"})
+
+
 @dataclass
 class _TrackedElement:
     """Metadata describing a pagination-tracked element in exact document order."""
@@ -126,12 +129,10 @@ class _OpenFrame:
     tag: str
     elem_id: Optional[str] = None
     kind: Optional[str] = None
-    sentinel_kind: Optional[Literal["div", "span"]] = None
     last_h2_id: Optional[str] = None
     awaiting_h2_child: bool = False
     h2_waiting_for_first_li: Optional[str] = None
     awaiting_group_content: bool = False
-    table_heading_id: Optional[str] = None
 
 
 def _inject_id_attr(raw_starttag: str, elem_id: str) -> str:
@@ -158,18 +159,16 @@ def _find_existing_id(attrs: list[tuple[str, Optional[str]]]) -> Optional[str]:
 
 
 class _PaginationInstrumentor(HTMLParser):
-    """Instrument an in-memory HTML copy with deterministic IDs and dry-pass end sentinels.
+    """Instrument an in-memory HTML copy with deterministic `id` attributes only.
 
-    Produces:
-    - `clean_html`: identical markup with deterministic `id` attributes only (used for final PDF).
-    - `probe_html`: `clean_html` plus zero-height empty end-sentinels (used only for dry layout).
-    - `elements`: ordered list of `_TrackedElement` capturing DOM relationships for pagination.
+    Injects ZERO extra elements or sentinel tags so dry-layout passes and the final
+    `DocumentWriter` render share 100% identical DOM geometry and CSS margin collapsing
+    (0.00 pt vertical drift).
     """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
-        self.clean_parts: list[str] = []
-        self.probe_parts: list[str] = []
+        self.parts: list[str] = []
         self.elements: list[_TrackedElement] = []
         self.elem_by_id: dict[str, _TrackedElement] = {}
         self._stack: list[_OpenFrame] = []
@@ -187,12 +186,6 @@ class _PaginationInstrumentor(HTMLParser):
         for frame in reversed(self._stack):
             if frame.kind == "entry_group":
                 return frame
-        return None
-
-    def _active_table_heading_id(self) -> Optional[str]:
-        for frame in reversed(self._stack):
-            if frame.table_heading_id is not None:
-                return frame.table_heading_id
         return None
 
     def _register_element(
@@ -223,14 +216,12 @@ class _PaginationInstrumentor(HTMLParser):
             self._in_body = True
 
         if lower_tag in _VOID_HTML_TAGS:
-            self.clean_parts.append(raw)
-            self.probe_parts.append(raw)
+            self.parts.append(raw)
             return
 
         if not self._in_body:
             self._stack.append(_OpenFrame(tag=lower_tag))
-            self.clean_parts.append(raw)
-            self.probe_parts.append(raw)
+            self.parts.append(raw)
             return
 
         classes = _parse_class_set(attrs)
@@ -240,33 +231,33 @@ class _PaginationInstrumentor(HTMLParser):
         group_id = group_frame.elem_id if group_frame is not None else None
 
         kind: Optional[Literal["h2", "entry_group", "entry_heading", "li", "block"]] = None
-        sentinel_kind: Optional[Literal["div", "span"]] = None
-        table_heading_id: Optional[str] = None
 
         if lower_tag == "h2":
             kind = "h2"
-            sentinel_kind = "span"
         elif "entry-group" in classes:
             kind = "entry_group"
-            sentinel_kind = "div"
         elif "entry-heading" in classes:
             kind = "entry_heading"
-            if lower_tag == "table":
-                sentinel_kind = None
-            else:
-                sentinel_kind = "span"
         elif lower_tag == "li":
             kind = "li"
-            sentinel_kind = "span"
-        elif parent_frame is not None and parent_frame.awaiting_h2_child and lower_tag in _BLOCK_SIBLING_TAGS:
+        elif (
+            parent_frame is not None
+            and parent_frame.awaiting_h2_child
+            and lower_tag in _BLOCK_SIBLING_TAGS
+        ):
             kind = "block"
-            sentinel_kind = "div" if lower_tag in {"div", "ul", "ol", "section", "article"} else "span"
-        elif group_frame is not None and lower_tag == "p":
+        elif lower_tag in {"h1", "h3", "h4", "p", "table", "blockquote"}:
             kind = "block"
-            sentinel_kind = "span"
-        elif group_frame is not None and lower_tag == "div" and "metadata-list" in classes:
+        elif lower_tag == "div" and (
+            "metadata-list" in classes
+            or "metadata-row" in classes
+            or "meta-extra-row" in classes
+            or "contact-line" in classes
+            or "meta-date" in classes
+            or "meta-recipient-line" in classes
+            or "meta-subject" in classes
+        ):
             kind = "block"
-            sentinel_kind = "div"
 
         elem_id: Optional[str] = None
         preceding_h2_id: Optional[str] = None
@@ -274,8 +265,6 @@ class _PaginationInstrumentor(HTMLParser):
 
         if kind is not None:
             elem_id = self._next_id(existing_id)
-            if kind == "entry_heading" and lower_tag == "table":
-                table_heading_id = elem_id
 
             # Link first direct block sibling after an <h2>
             if (
@@ -294,7 +283,7 @@ class _PaginationInstrumentor(HTMLParser):
                     else:
                         h2_elem.first_content_id = elem_id
 
-            tracked = self._register_element(
+            self._register_element(
                 elem_id,
                 kind,
                 parent_group_id=group_id if kind != "entry_group" else None,
@@ -332,109 +321,68 @@ class _PaginationInstrumentor(HTMLParser):
                 parent_frame.awaiting_h2_child = True
 
             emitted = raw if existing_id else _inject_id_attr(raw, elem_id)
-            self.clean_parts.append(emitted)
-            self.probe_parts.append(emitted)
-            _ = tracked  # tracked stored in self.elements / self.elem_by_id
+            self.parts.append(emitted)
         else:
-            self.clean_parts.append(raw)
-            self.probe_parts.append(raw)
+            self.parts.append(raw)
 
         self._stack.append(
             _OpenFrame(
                 tag=lower_tag,
                 elem_id=elem_id,
                 kind=kind,
-                sentinel_kind=sentinel_kind,
                 h2_waiting_for_first_li=h2_waiting_for_first_li,
-                table_heading_id=table_heading_id,
             )
         )
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
         raw = self.get_starttag_text() or f"<{tag}/>"
-        self.clean_parts.append(raw)
-        self.probe_parts.append(raw)
+        self.parts.append(raw)
 
     def handle_endtag(self, tag: str) -> None:
         lower_tag = tag.lower()
         if lower_tag in _VOID_HTML_TAGS:
             return
 
-        # Pop matching frame safely
-        matched: Optional[_OpenFrame] = None
         for idx in range(len(self._stack) - 1, -1, -1):
             if self._stack[idx].tag == lower_tag:
-                matched = self._stack.pop(idx)
+                self._stack.pop(idx)
                 break
-
-        if matched is not None and self._in_body:
-            if matched.elem_id is not None and matched.sentinel_kind == "span":
-                self.probe_parts.append(f'<span id="{matched.elem_id}__end"></span>')
-            elif matched.elem_id is not None and matched.sentinel_kind == "div":
-                self.probe_parts.append(
-                    f'<div id="{matched.elem_id}__end" '
-                    'style="height:0;margin:0;padding:0;line-height:0;font-size:0;"></div>'
-                )
-            elif lower_tag == "td":
-                tbl_id = self._active_table_heading_id()
-                if tbl_id is not None:
-                    self.probe_parts.append(f'<span id="{tbl_id}__end"></span>')
 
         if lower_tag == "body":
             self._in_body = False
 
-        closing = f"</{tag}>"
-        self.clean_parts.append(closing)
-        self.probe_parts.append(closing)
+        self.parts.append(f"</{tag}>")
 
     def handle_data(self, data: str) -> None:
-        self.clean_parts.append(data)
-        self.probe_parts.append(data)
+        self.parts.append(data)
 
     def handle_entityref(self, name: str) -> None:
-        text = f"&{name};"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"&{name};")
 
     def handle_charref(self, name: str) -> None:
-        text = f"&#{name};"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"&#{name};")
 
     def handle_comment(self, data: str) -> None:
-        text = f"<!--{data}-->"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"<!--{data}-->")
 
     def handle_decl(self, decl: str) -> None:
-        text = f"<!{decl}>"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"<!{decl}>")
 
     def handle_pi(self, data: str) -> None:
-        text = f"<?{data}>"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"<?{data}>")
 
     def unknown_decl(self, data: str) -> None:
-        text = f"<![{data}]>"
-        self.clean_parts.append(text)
-        self.probe_parts.append(text)
+        self.parts.append(f"<![{data}]>")
 
 
 def _instrument_html_for_pagination(
     pdf_html: str,
-) -> tuple[str, str, list[_TrackedElement], dict[str, _TrackedElement]]:
-    """Parse `pdf_html` in memory and return `(clean_html, probe_html, elements, elem_by_id)`."""
+) -> tuple[str, list[_TrackedElement], dict[str, _TrackedElement]]:
+    """Parse `pdf_html` in memory and return `(instrumented_html, elements, elem_by_id)`."""
     parser = _PaginationInstrumentor()
     parser.feed(pdf_html)
     parser.close()
-    return (
-        "".join(parser.clean_parts),
-        "".join(parser.probe_parts),
-        parser.elements,
-        parser.elem_by_id,
-    )
+    return "".join(parser.parts), parser.elements, parser.elem_by_id
 
 
 def _compose_user_css(base_user_css: Optional[str], forced_breaks: list[str]) -> Optional[str]:
@@ -452,18 +400,19 @@ def _compose_user_css(base_user_css: Optional[str], forced_breaks: list[str]) ->
 
 
 def _measure_story_positions(
-    probe_html: str,
+    instrumented_html: str,
     user_css: Optional[str],
     archive: Optional[pymupdf.Archive],
     content_rect: pymupdf.Rect,
     elements: list[_TrackedElement],
-    tracked_ids: set[str],
+    elem_by_id: dict[str, _TrackedElement],
 ) -> dict[str, _ElemPos]:
-    """Run a fast in-memory dry layout of `probe_html` and return page bounds per tracked element."""
-    story = pymupdf.Story(html=probe_html, user_css=user_css, archive=archive)
+    """Run a fast in-memory dry layout of `instrumented_html` and return exact page bounds."""
+    story = pymupdf.Story(html=instrumented_html, user_css=user_css, archive=archive)
     positions: dict[str, _ElemPos] = {}
     more = 1
     page_num = 0
+    prev_page_last_leaf_id: Optional[str] = None
 
     while more:
         page_num += 1
@@ -471,38 +420,28 @@ def _measure_story_positions(
             raise RenderError(
                 f"PDF layout exceeded safety cap of {_MAX_PAGES_SAFETY_CAP} pages"
             )
-        more, _ = story.place(content_rect)
+        more, filled = story.place(content_rect)
         current_page = page_num
+        page_first_y0: Optional[float] = None
+        page_last_leaf_id: Optional[str] = None
+        page_last_leaf_y1: float = -1.0
 
         def _record(el: object) -> None:
+            nonlocal page_first_y0, page_last_leaf_id, page_last_leaf_y1
             eid = getattr(el, "id", None)
-            if not eid:
+            if not eid or eid not in elem_by_id:
                 return
             rect = getattr(el, "rect", None)
             y0 = float(rect[1]) if rect is not None else content_rect.y0
             y1 = float(rect[3]) if rect is not None else content_rect.y0
 
-            if eid.endswith("__end"):
-                base_id = eid[:-5]
-                if base_id in tracked_ids:
-                    pos = positions.get(base_id)
-                    if pos is None:
-                        positions[base_id] = _ElemPos(
-                            start_page=current_page,
-                            end_page=current_page,
-                            start_y=y0,
-                            end_y=y1,
-                        )
-                    else:
-                        if current_page > pos.end_page:
-                            pos.end_page = current_page
-                            pos.end_y = y1
-                        elif current_page == pos.end_page:
-                            pos.end_y = max(pos.end_y, y1)
-                return
+            if page_first_y0 is None or y0 < page_first_y0:
+                page_first_y0 = y0
 
-            if eid not in tracked_ids:
-                return
+            tracked = elem_by_id[eid]
+            if tracked.kind in _LEAF_CONTENT_KINDS and y1 >= page_last_leaf_y1:
+                page_last_leaf_y1 = y1
+                page_last_leaf_id = eid
 
             pos = positions.get(eid)
             if pos is None:
@@ -525,6 +464,28 @@ def _measure_story_positions(
                     pos.end_y = max(pos.end_y, y1)
 
         story.element_positions(_record)
+
+        # Detect mid-element continuation overflow from the previous page with ZERO extra DOM tags:
+        # On pages >= 2, PyMuPDF strips top margins at clean page breaks so the first newly opened
+        # element begins at content_rect.y0. If content was placed above page_first_y0 (or no new
+        # element opened on a non-empty page), it is overflow from prev_page_last_leaf_id.
+        if current_page > 1 and prev_page_last_leaf_id is not None:
+            filled_height = float(filled[3]) - float(filled[1]) if filled is not None else 0.0
+            overflow_detected = (
+                (page_first_y0 is None and filled_height > 1.0)
+                or (page_first_y0 is not None and page_first_y0 > (content_rect.y0 + 2.0))
+            )
+            if overflow_detected and prev_page_last_leaf_id in positions:
+                prev_pos = positions[prev_page_last_leaf_id]
+                prev_pos.end_page = max(prev_pos.end_page, current_page)
+                if page_first_y0 is not None:
+                    prev_pos.end_y = max(content_rect.y0, page_first_y0)
+                elif filled is not None:
+                    prev_pos.end_y = float(filled[3])
+
+        if page_last_leaf_id is not None:
+            prev_page_last_leaf_id = page_last_leaf_id
+
         story.draw(None)
 
     # Propagate descendant spans up to each entry_group container
@@ -643,13 +604,14 @@ def _enforce_pagination(
 ) -> tuple[str, Optional[str], tuple[str, ...]]:
     """Deterministically enforce entry-boundary pagination on an in-memory HTML copy.
 
-    Returns `(final_html, final_user_css, warnings)`. Never mutates the caller's HTML file.
+    Uses the exact same instrumented HTML (IDs only, zero extra sentinel elements) for both
+    dry-layout passes and final PDF rendering to guarantee 0.00 pt vertical layout drift.
+    Never mutates the caller's intermediate HTML file.
     """
-    clean_html, probe_html, elements, elem_by_id = _instrument_html_for_pagination(pdf_html)
+    instrumented_html, elements, elem_by_id = _instrument_html_for_pagination(pdf_html)
     if not elements:
         return pdf_html, base_user_css, ()
 
-    tracked_ids = set(elem_by_id.keys())
     forced_breaks: list[str] = []
     forced_break_set: set[str] = set()
     warnings: list[str] = []
@@ -657,12 +619,12 @@ def _enforce_pagination(
     for _pass in range(_MAX_PAGINATION_PASSES):
         pass_css = _compose_user_css(base_user_css, forced_breaks)
         positions = _measure_story_positions(
-            probe_html,
+            instrumented_html,
             pass_css,
             archive,
             content_rect,
             elements,
-            tracked_ids,
+            elem_by_id,
         )
         target_id = _find_earliest_pagination_violation(
             elements,
@@ -672,19 +634,19 @@ def _enforce_pagination(
             content_rect,
         )
         if target_id is None:
-            return clean_html, pass_css, ()
+            return instrumented_html, pass_css, ()
         forced_breaks.append(target_id)
         forced_break_set.add(target_id)
 
     # One final check after hitting the safety pass limit
     final_css = _compose_user_css(base_user_css, forced_breaks)
     final_positions = _measure_story_positions(
-        probe_html,
+        instrumented_html,
         final_css,
         archive,
         content_rect,
         elements,
-        tracked_ids,
+        elem_by_id,
     )
     remaining = _find_earliest_pagination_violation(
         elements,
@@ -698,7 +660,7 @@ def _enforce_pagination(
             f"Warning: PDF pagination reached the {_MAX_PAGINATION_PASSES}-pass limit "
             f"with a remaining break adjustment on element '{remaining}'."
         )
-    return clean_html, final_css, tuple(warnings)
+    return instrumented_html, final_css, tuple(warnings)
 
 
 def css_length_to_points(value: str) -> float:

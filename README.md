@@ -288,6 +288,35 @@ cv2pdf examples/alex-morgan-hybrid-cv.md --html-only \
   --out out/alex-morgan-custom.html
 ```
 
+### Changing Fonts via CLI
+
+Override the template's default typeface for any run using `--font` (takes highest precedence over template defaults, frontmatter, and `--config`):
+
+```bash
+# Switch to an installed system font
+cv2pdf examples/alex-morgan-cv.md --font "DejaVu Serif"
+cv2pdf examples/alex-morgan-cv.md --font "DejaVu Sans"
+
+# Use a CSS font fallback stack
+cv2pdf examples/alex-morgan-cv.md --template modern \
+  --font "Georgia, 'DejaVu Serif', serif"
+
+# Embed a local .ttf or .otf font file completely offline
+cv2pdf examples/alex-morgan-cv.md \
+  --font ./fonts/CustomFont.ttf \
+  --out out/custom-font.pdf
+
+# Pair --font with --font-size and --line-height to tune typography & density
+cv2pdf examples/alex-morgan-cv.md --template srinath \
+  --font "DejaVu Sans" --font-size 9.5pt --line-height 1.25
+```
+
+To see installed system font families available on Linux:
+
+```bash
+fc-list : family | sort -u
+```
+
 ### Exit Codes
 
 | Exit Code | Meaning |

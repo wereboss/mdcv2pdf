@@ -14,9 +14,9 @@ Offline Markdown CV and cover letter converter that transforms pure, structured 
   - Automatic hyphenation is disabled in every stylesheet (`hyphens: none; -webkit-hyphens: none; -moz-hyphens: none;`).
   - Templates never inject literal dashes, pipes, or decorative text punctuation between author fields in HTML `<body>`; visual separation relies purely on CSS layout, spacing, typography, and borders.
 - **Deterministic Output:** Identical inputs produce byte-identical HTML and byte-identical PDFs (pinned metadata timestamps, stripped XMP metadata, and deterministic trailer `/ID` normalization) with identical page counts and extracted text.
-- **Progressive Delivery (Current Baseline: MVP 2 — Stage 2: PyMuPDF Offline PDF Rendering):**
+- **Progressive Delivery (Current Baseline: MVP 2.1 / `v0.2.1` — Stage 2: PyMuPDF Offline PDF Rendering & Pagination Polish):**
   - **Stage 1 (MVP 1, completed):** Full Markdown parser, strict `file:line` validator, 5-layer configuration cascade, section filtering & reordering, print furniture `@page` CSS margin boxes, Jinja2 HTML rendering, template collection, and `cv2pdf` CLI (`--check`, `--html-only`, `--list-templates`).
-  - **Stage 2 (MVP 2, current):** Offline PyMuPDF (`pymupdf.Story`) deterministic PDF rendering, co-emitted intermediate `.html` + `.pdf`, PDF margin-box print furniture, exact page-count reporting, non-blocking `page_count_target` warnings, and pluggable `pdf_backend` config hook.
+  - **Stage 2 (MVP 2 / MVP 2.1, current):** Offline PyMuPDF (`pymupdf.Story`) deterministic PDF rendering, co-emitted intermediate `.html` + `.pdf`, PDF margin-box print furniture, deterministic entry-boundary pagination (zero split entries, zero orphan section headings, bullet-boundary splits for oversized >1-page entries), inline Markdown in headlines & contact lines, single-line entry headings with dates, exact page-count reporting, non-blocking `page_count_target` warnings, and pluggable `pdf_backend` config hook.
   - **Stage 3 (Planned):** Optional WeasyPrint fallback backend (declared per template via `pdf_backend: weasyprint`) and CLI multi-file batch mode (`--out-dir`).
   - **Stage 4 (Planned):** Interactive Textual TUI (`cv2pdf --tui`) with batch queue and cross-platform packaging.
 
@@ -64,14 +64,14 @@ Markdown File (+ optional YAML frontmatter)
 
 | Module | Responsibility |
 | --- | --- |
-| `models.py` | Immutable typed dataclasses: `Document`, `Header`, `Section`, `Entry`, `BulletList`, `BulletItem`, `Paragraph`, `MetadataBlock`, `MetadataItem`. |
+| `models.py` | Immutable typed dataclasses: `Document`, `Header` (with `headline_html` / `contact_line_htmls`), `Section` (with `blocks` and `grouped_blocks`), `EntryGroup`, `Entry`, `BulletList`, `BulletItem`, `Paragraph`, `MetadataBlock`, `MetadataItem`. |
 | `inline.py` | Single-pass inline Markdown tokenizer (`code`, `links`, `***bold italic***`, `**bold**`, `*italic*`) with exact text fidelity and unclosed-marker validation. |
-| `parser.py` | UTF-8 file loader, optional YAML frontmatter parser with 1-indexed physical line tracking, header parser, hybrid Form 1/Form 2 entry parser, bullet continuation parser, and `## Metadata` parser. |
+| `parser.py` | UTF-8 file loader, optional YAML frontmatter parser with 1-indexed physical line tracking, header parser (with inline Markdown validation/rendering on headline and contact lines), hybrid Form 1/Form 2 entry parser, bullet continuation parser, and `## Metadata` parser. |
 | `templates.py` | Zero-code discovery of `templates/<name>/` and optional `--templates-dir` overrides. |
 | `config.py` | Two-phase 5-layer configuration merge, schema validation (`pdf_backend`, local `.ttf`/`.otf` `@font-face` + `font_file_path`), and case-insensitive section filtering/ordering. |
 | `validator.py` | Semantic & template-aware validation (e.g., letter `## Body` requirement, non-empty filtered section set). |
 | `renderer.py` | Jinja2 `Environment(autoescape=True)` renderer and CSS-escaped `@page` print furniture builder. |
-| `pdf_renderer.py` | Offline PyMuPDF (`pymupdf.Story`) PDF renderer with exact CSS-to-points page/margin geometry, `Archive` font embedding, centred PDF margin-box print furniture, byte-identical determinism, and `pdf_backend` dispatch hook. |
+| `pdf_renderer.py` | Offline PyMuPDF (`pymupdf.Story`) PDF renderer with exact CSS-to-points page/margin geometry, in-memory deterministic entry-boundary pagination enforcement (without mutating intermediate `.html`), `Archive` font embedding, centred PDF margin-box print furniture, byte-identical determinism, and `pdf_backend` dispatch hook. |
 | `pipeline.py` | Shared orchestration (`check_document`, `render_document_html`, `render_document_pdf`) used by CLI and future TUI, ensuring atomic-safe writes (zero files written on any error). |
 | `errors.py` | Structured located errors: `ValidationError` (exit `2`) and `RenderError` (exit `3`). |
 | `cli.py` | `argparse` CLI entry point (`cv2pdf`). |
@@ -150,7 +150,7 @@ Recognised letter metadata keys (`date`, `recipient`, `organisation`, `address`,
 
 ### Inline Formatting Rules
 
-Supported inline syntax inside bullets and prose paragraphs:
+Supported inline syntax inside bullets, prose paragraphs, document headlines, and contact lines:
 - Inline code: `` `code` `` (inner contents are never re-parsed for `*`, `**`, or links)
 - Links: `[label](https://example.com)` (`http://`, `https://`, `mailto:`, or relative paths; unsafe schemes such as `javascript:` fail validation)
 - Bold + italic: `***text***`
@@ -195,7 +195,7 @@ Phase 1 resolves the effective `template` name (`built-in < frontmatter < config
 | `document_type` | `str` | `"cv"` | Template hint in `defaults.yaml`: `"cv"` or `"letter"` |
 | `pdf_backend` | `str` | `"pymupdf"` | Offline PDF backend (`"pymupdf"` built-in; `"weasyprint"` reserved for Stage 3 optional fallback) |
 
-### Print Furniture (`@page` CSS & PDF Margin Boxes)
+### Print Furniture (`@page` CSS & PDF Margin Boxes) & Entry-Boundary Pagination
 
 Print headers and footers live exclusively inside page margins — in `@page` `@top-center` / `@bottom-center` CSS margin boxes inside `<style>` for HTML, and drawn inside the PDF top/bottom margin bands (`8pt`, `#666666`, centred, Unicode-capable font) during PyMuPDF rendering — never injected into HTML `<body>`:
 - `footer: name-and-page-numbers` → `"<Name> — page " counter(page) " of " counter(pages)` (`<Name> — page 1 of N`)
@@ -203,6 +203,8 @@ Print headers and footers live exclusively inside page margins — in `@page` `@
 - `footer: none` → footer omitted
 - `header: "<text>"` → `"<text>"` in top margin box
 - `header: none` → header omitted
+
+All built-in templates wrap each entry and its following child blocks in `<div class="entry-group">` (via `section.grouped_blocks`), declare CSS Paged Media break rules (`h2`, `.entry-group`, `.entry-heading`, `li`), and benefit from deterministic in-memory pagination enforcement during PyMuPDF rendering so entries never split across pages, section headings are never orphaned, and oversized (>1-page) entries break cleanly between bullets without repeating headings.
 
 ---
 
@@ -222,7 +224,7 @@ Print headers and footers live exclusively inside page margins — in `@page` `@
 Adding a new template requires **zero Python code changes**:
 
 1. Create a directory `templates/<my_template>/` (or pass `--templates-dir /path/to/custom_templates`).
-2. Add `template.html` (Jinja2 template using `document`, `config`, `spacing`, `css_page_size`, `css_font_family`, `font_face_css`, and `print_furniture`). Use CSS 2.1 layout rules (such as `display: table` / `table-row` / `table-cell`) for crisp rendering in both browsers and PyMuPDF `Story`.
+2. Add `template.html` (Jinja2 template using `document`, `config`, `spacing`, `css_page_size`, `css_font_family`, `font_face_css`, and `print_furniture`). Use CSS 2.1 layout rules (such as HTML `<table>` for single-line two-column entry headings and `<div class="entry-group">` via `section.grouped_blocks`) for crisp rendering and entry-boundary pagination in both browsers and PyMuPDF `Story`.
 3. Optionally add `defaults.yaml` with any configuration defaults for that template.
 4. Run `cv2pdf --list-templates` to confirm automatic discovery, then render with `--template <my_template>`.
 

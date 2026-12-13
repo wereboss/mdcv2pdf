@@ -71,6 +71,10 @@ h1.doc-name {
 section.cv-section {
   margin-top: {{ spacing.section_gap }};
 }
+h2 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
 h2.section-heading {
   font-size: 11pt;
   font-weight: 700;
@@ -81,18 +85,25 @@ h2.section-heading {
   margin: 0 0 {{ spacing.entry_gap }};
   padding-bottom: 2pt;
 }
-.entry {
-  display: table;
+.entry-group {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+table.entry-heading {
   width: 100%;
+  border-collapse: collapse;
   margin: {{ spacing.entry_gap }} 0 2pt;
+  break-after: avoid;
+  page-break-after: avoid;
 }
-.entry-row {
-  display: table-row;
+.entry-heading {
+  break-after: avoid;
+  page-break-after: avoid;
 }
-.entry-main {
-  display: table-cell;
+td.entry-main {
   text-align: left;
-  vertical-align: baseline;
+  vertical-align: top;
+  padding: 0 10pt 0 0;
 }
 .entry-title {
   font-weight: 700;
@@ -103,12 +114,11 @@ h2.section-heading {
   color: {{ config.accent_color }};
   padding-left: 6pt;
 }
-.entry-meta {
-  display: table-cell;
+td.entry-meta {
+  width: 130pt;
   text-align: right;
-  vertical-align: baseline;
-  white-space: nowrap;
-  padding-left: 10pt;
+  vertical-align: top;
+  padding: 0;
   font-size: 9pt;
   color: #555555;
 }
@@ -125,6 +135,8 @@ ul {
 }
 li {
   margin-bottom: {{ spacing.bullet_gap }};
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 .metadata-list {
   display: table;
@@ -159,11 +171,11 @@ code {
 <header class="doc-header">
   <h1 class="doc-name">{{ document.name }}</h1>
   {% if document.headline %}
-  <p class="doc-headline">{{ document.headline }}</p>
+  <p class="doc-headline">{{ document.headline_html }}</p>
   {% endif %}
-  {% if document.contact_lines %}
+  {% if document.contact_line_htmls %}
   <div class="doc-contact">
-    {% for line in document.contact_lines %}
+    {% for line in document.contact_line_htmls %}
     <div class="contact-line">{{ line }}</div>
     {% endfor %}
   </div>
@@ -173,19 +185,38 @@ code {
 <section class="cv-section">
   <h2 class="section-heading">{{ section.title }}</h2>
   {% set is_closing = section.title.strip().lower() == 'closing' %}
-  {% for block in section.blocks %}
-    {% if block.type == 'entry' %}
-    <div class="entry">
-      <div class="entry-row">
-        <div class="entry-main">
-          <span class="entry-title">{{ block.title }}</span>{% if block.organisation %} <span class="entry-org">{{ block.organisation }}</span>{% endif %}
+  {% for block in section.grouped_blocks %}
+    {% if block.type == 'entry_group' %}
+    <div class="entry-group">
+      <table class="entry-heading">
+        <tr>
+          <td class="entry-main"><span class="entry-title">{{ block.entry.title }}</span>{% if block.entry.organisation %} <span class="entry-org">{{ block.entry.organisation }}</span>{% endif %}</td>
+          {% if block.entry.dates or block.entry.location %}
+          <td class="entry-meta">{% if block.entry.dates %}<span class="entry-dates">{{ block.entry.dates }}</span>{% endif %}{% if block.entry.dates and block.entry.location %} {% endif %}{% if block.entry.location %}<span class="entry-location">{{ block.entry.location }}</span>{% endif %}</td>
+          {% endif %}
+        </tr>
+      </table>
+      {% for child in block.children %}
+        {% if child.type == 'bullets' %}
+        <ul>
+          {% for item in child.items %}
+          <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+        {% elif child.type == 'metadata' %}
+        <div class="metadata-list">
+          {% for item in child.items %}
+          <div class="metadata-row"><span class="meta-key">{{ item.key }}</span> <span class="meta-val">{{ item.value }}</span></div>
+          {% endfor %}
         </div>
-        {% if block.dates or block.location %}
-        <div class="entry-meta">
-          {% if block.dates %}<span class="entry-dates">{{ block.dates }}</span>{% endif %}{% if block.dates and block.location %} {% endif %}{% if block.location %}<span class="entry-location">{{ block.location }}</span>{% endif %}
-        </div>
+        {% else %}
+          {% if is_closing and child.lines %}
+          <p class="closing-lines">{% for l in (child.line_htmls or child.lines) %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+          {% else %}
+          <p>{{ child.html }}</p>
+          {% endif %}
         {% endif %}
-      </div>
+      {% endfor %}
     </div>
     {% elif block.type == 'bullets' %}
     <ul>

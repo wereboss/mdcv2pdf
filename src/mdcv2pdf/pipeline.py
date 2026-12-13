@@ -49,6 +49,7 @@ class PdfRenderResult:
     pdf_output_path: Optional[Path]
     backend: str
     check: CheckResult
+    pagination_warnings: tuple[str, ...] = ()
 
 
 def check_document(
@@ -234,4 +235,5 @@ def render_document_pdf(
         pdf_output_path=pdf_output_path,
         backend=pdf_output.backend,
         check=check_result,
+        pagination_warnings=pdf_output.warnings,
     )

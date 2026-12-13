@@ -1,6 +1,6 @@
 """mdcv2pdf — Offline Markdown CV & Cover Letter to PDF converter (Stage 2: PyMuPDF PDF)."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from mdcv2pdf.errors import MdCv2PdfError, RenderError, ValidationError
 from mdcv2pdf.models import (
@@ -8,6 +8,8 @@ from mdcv2pdf.models import (
     BulletList,
     Document,
     Entry,
+    EntryGroup,
+    GroupedSectionBlock,
     Header,
     MetadataBlock,
     MetadataItem,
@@ -37,6 +39,8 @@ __all__ = [
     "Paragraph",
     "BulletList",
     "Entry",
+    "EntryGroup",
+    "GroupedSectionBlock",
     "MetadataBlock",
     "SectionBlock",
     "Section",

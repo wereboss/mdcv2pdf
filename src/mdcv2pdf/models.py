@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
 
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,18 @@ class Header:
     headline: Optional[str] = None
     contact_lines: tuple[str, ...] = ()
     line_number: int = 1
+    headline_html: Optional[Markup] = None
+    contact_line_htmls: tuple[Markup, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.headline is not None and self.headline_html is None:
+            object.__setattr__(self, "headline_html", Markup(escape(self.headline)))
+        if self.contact_lines and not self.contact_line_htmls:
+            object.__setattr__(
+                self,
+                "contact_line_htmls",
+                tuple(Markup(escape(line)) for line in self.contact_lines),
+            )
 
     @property
     def contact(self) -> str:
@@ -109,12 +121,48 @@ SectionBlock = Union[Entry, BulletList, Paragraph, MetadataBlock]
 
 
 @dataclass(frozen=True)
+class EntryGroup:
+    """An Entry grouped with all immediately following non-Entry blocks until the next Entry."""
+
+    entry: Entry
+    children: tuple[SectionBlock, ...] = ()
+    type: Literal["entry_group"] = "entry_group"
+
+    @property
+    def line_number(self) -> int:
+        return self.entry.line_number
+
+
+GroupedSectionBlock = Union[EntryGroup, BulletList, Paragraph, MetadataBlock]
+
+
+@dataclass(frozen=True)
 class Section:
     """Top-level ## Section containing ordered blocks."""
 
     title: str
     blocks: tuple[SectionBlock, ...]
     line_number: int = 1
+
+    @property
+    def grouped_blocks(self) -> tuple[GroupedSectionBlock, ...]:
+        """Group each Entry with immediately following non-Entry blocks in exact document order."""
+        grouped: list[GroupedSectionBlock] = []
+        idx = 0
+        total = len(self.blocks)
+        while idx < total:
+            block = self.blocks[idx]
+            if isinstance(block, Entry):
+                children: list[SectionBlock] = []
+                idx += 1
+                while idx < total and not isinstance(self.blocks[idx], Entry):
+                    children.append(self.blocks[idx])
+                    idx += 1
+                grouped.append(EntryGroup(entry=block, children=tuple(children)))
+            else:
+                grouped.append(block)
+                idx += 1
+        return tuple(grouped)
 
 
 @dataclass(frozen=True)
@@ -137,12 +185,20 @@ class Document:
         return self.header.headline
 
     @property
+    def headline_html(self) -> Optional[Markup]:
+        return self.header.headline_html
+
+    @property
     def contact(self) -> str:
         return self.header.contact
 
     @property
     def contact_lines(self) -> tuple[str, ...]:
         return self.header.contact_lines
+
+    @property
+    def contact_line_htmls(self) -> tuple[Markup, ...]:
+        return self.header.contact_line_htmls
 
     def get_section(self, title: str) -> Optional[Section]:
         """Case-insensitive lookup of a section by heading title."""

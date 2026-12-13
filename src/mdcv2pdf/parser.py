@@ -175,31 +175,32 @@ def _parse_header_block(
             line=h1_line,
         )
 
-    # Classify lines between h1_idx and first_h2_idx into headline vs contact_lines
-    headline: Optional[str] = None
-    contact_lines: list[str] = []
+    # Classify lines between h1_idx and first_h2_idx into headline vs contact_lines,
+    # retaining exact 1-indexed physical line numbers for inline Markdown validation.
+    headline_entry: Optional[tuple[str, int]] = None
+    contact_entries: list[tuple[str, int]] = []
 
     if h1_idx + 1 < first_h2_idx and lines[h1_idx + 1].strip() != "":
-        immediate = lines[h1_idx + 1].strip()
+        immediate = (lines[h1_idx + 1].strip(), h1_idx + 2)
         further = [
-            lines[i].strip()
+            (lines[i].strip(), i + 1)
             for i in range(h1_idx + 2, first_h2_idx)
             if lines[i].strip() != ""
         ]
         if further:
-            headline = immediate
-            contact_lines = further
+            headline_entry = immediate
+            contact_entries = further
         else:
-            if "@" in immediate or "|" in immediate:
-                headline = None
-                contact_lines = [immediate]
+            if "@" in immediate[0] or "|" in immediate[0]:
+                headline_entry = None
+                contact_entries = [immediate]
             else:
-                headline = immediate
-                contact_lines = []
+                headline_entry = immediate
+                contact_entries = []
     else:
         # Blank line (or nothing) immediately follows H1: split into blank-separated blocks
-        blocks: list[list[str]] = []
-        current_block: list[str] = []
+        blocks: list[list[tuple[str, int]]] = []
+        current_block: list[tuple[str, int]] = []
         for i in range(h1_idx + 1, first_h2_idx):
             stripped = lines[i].strip()
             if stripped == "":
@@ -207,30 +208,46 @@ def _parse_header_block(
                     blocks.append(current_block)
                     current_block = []
             else:
-                current_block.append(stripped)
+                current_block.append((stripped, i + 1))
         if current_block:
             blocks.append(current_block)
 
         if len(blocks) == 1:
-            headline = None
-            contact_lines = blocks[0]
+            headline_entry = None
+            contact_entries = blocks[0]
         elif (
             len(blocks) >= 2
             and len(blocks[0]) == 1
-            and "@" not in blocks[0][0]
-            and "|" not in blocks[0][0]
+            and "@" not in blocks[0][0][0]
+            and "|" not in blocks[0][0][0]
         ):
-            headline = blocks[0][0]
-            contact_lines = [line for blk in blocks[1:] for line in blk]
+            headline_entry = blocks[0][0]
+            contact_entries = [entry for blk in blocks[1:] for entry in blk]
         elif len(blocks) >= 2:
-            headline = None
-            contact_lines = [line for blk in blocks for line in blk]
+            headline_entry = None
+            contact_entries = [entry for blk in blocks for entry in blk]
+
+    headline: Optional[str] = None
+    headline_html: Optional[Markup] = None
+    if headline_entry is not None:
+        headline, headline_line = headline_entry
+        headline_html = render_inline(headline, source=source_name, line=headline_line)
+
+    contact_lines: list[str] = []
+    contact_line_htmls: list[Markup] = []
+    for contact_text, contact_line in contact_entries:
+        contact_lines.append(contact_text)
+        contact_line_htmls.append(
+            render_inline(contact_text, source=source_name, line=contact_line)
+        )
 
     header = Header(
         name=name_text,
         headline=headline,
         contact_lines=tuple(contact_lines),
         line_number=h1_line,
+        headline_html=headline_html,
+        contact_line_htmls=tuple(contact_line_htmls),
     )
     return header, first_h2_idx
 

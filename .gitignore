@@ -43,3 +43,8 @@ out/
 /requirement-directive.md
 /md-cv-to-pdf-requirement-directive.old
 /template.html
+
+# Private feedback documents (never stage or commit)
+/cv2pdf-feedback*.md
+*-feedback*.md
+

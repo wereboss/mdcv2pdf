@@ -58,6 +58,15 @@ This is an informational, **non-blocking** warning (exit code remains `0`). All 
 ### 13. `template '<name>' requires optional PDF backend 'weasyprint', which is not enabled/installed in this build`
 Core `mdcv2pdf` renders offline PDFs using `PyMuPDF` (`pdf_backend: pymupdf`) with zero OS libraries. Templates declaring `pdf_backend: weasyprint` require the optional WeasyPrint fallback backend scheduled for Stage 3 (MVP 3); meanwhile `--check` and `--html-only` remain available.
 
+### 14. How does `mdcv2pdf` prevent entries or headings from splitting awkwardly across PDF pages?
+Every `Section` exposes `section.grouped_blocks`, pairing each `Entry` with its immediately following child blocks inside `<div class="entry-group">`. All templates include CSS Paged Media rules (`break-inside: avoid` on `.entry-group` and `li`; `break-after: avoid` on `h2` and `.entry-heading`), and the PyMuPDF renderer enforces entry-boundary pagination deterministically in memory on a `Story` copy (leaving the intermediate `.html` completely untouched):
+- Entries that fit on one page are moved intact to the next page rather than split mid-entry.
+- Section `<h2>` headings move together with their first entry/block so headings are never orphaned at the bottom of a page.
+- Entries genuinely taller than a single page stay attached to their heading and break strictly between bullet items (never mid-bullet, with no repeated heading).
+
+### 15. Can I use inline Markdown (italics, bold, links) in my headline or contact lines?
+Yes. Document headlines and contact lines are parsed through the same single-pass inline Markdown tokenizer as bullets and prose (`*italic*`, `**bold**`, `***bold italic***`, `` `code` ``, and `[label](url)` with `http://`, `https://`, `mailto:`, or relative paths). Unclosed markers or unsafe URL schemes (such as `javascript:`) fail validation with the exact 1-indexed physical `file:line` number and exit code `2`.
+
 ---
 
 ## Testing Procedures

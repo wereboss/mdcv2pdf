@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="mdcv2pdf",
-    version="0.2.0",
+    version="0.2.1",
     description="Offline Markdown CV and Cover Letter to PDF converter via configurable HTML templates",
     package_dir={"": "src"},
     packages=find_packages(where="src"),

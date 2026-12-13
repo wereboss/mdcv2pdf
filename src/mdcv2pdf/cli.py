@@ -239,6 +239,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Wrote {pdf_res.pdf_output_path} ({pdf_res.page_count} {page_label})")
         if pdf_res.warning:
             print(pdf_res.warning)
+        for pwarn in pdf_res.pagination_warnings:
+            print(pwarn, file=sys.stderr)
         return 0
 
     except MdCv2PdfError as exc:

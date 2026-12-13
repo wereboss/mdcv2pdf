@@ -120,6 +120,10 @@ h1.sender-name {
 .letter-section {
   margin-top: {{ spacing.section_gap }};
 }
+h2 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
 h2.section-heading {
   font-size: 11pt;
   font-weight: 700;
@@ -127,6 +131,19 @@ h2.section-heading {
   border-bottom: 1px solid {{ config.accent_color }};
   margin: 0 0 {{ spacing.entry_gap }};
   padding-bottom: 2pt;
+}
+.entry-group {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.entry-heading {
+  margin: {{ spacing.entry_gap }} 0 2pt;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.entry-meta {
+  padding-left: 8pt;
+  color: #444444;
 }
 p {
   margin: 0 0 {{ spacing.paragraph_gap }};
@@ -137,6 +154,8 @@ ul {
 }
 li {
   margin-bottom: {{ spacing.bullet_gap }};
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 a {
   color: {{ config.accent_color }};
@@ -152,11 +171,11 @@ code {
 <header class="sender-header">
   <h1 class="sender-name">{{ document.name }}</h1>
   {% if document.headline %}
-  <p class="sender-headline">{{ document.headline }}</p>
+  <p class="sender-headline">{{ document.headline_html }}</p>
   {% endif %}
-  {% if document.contact_lines %}
+  {% if document.contact_line_htmls %}
   <div class="sender-contact">
-    {% for line in document.contact_lines %}
+    {% for line in document.contact_line_htmls %}
     <div class="contact-line">{{ line }}</div>
     {% endfor %}
   </div>
@@ -195,7 +214,7 @@ code {
   {% set sec_lower = section.title.strip().lower() %}
   {% if sec_lower == 'salutation' %}
   <section class="letter-salutation">
-    {% for block in section.blocks %}
+    {% for block in section.grouped_blocks %}
       {% if block.type == 'paragraph' %}
       <p>{{ block.html }}</p>
       {% elif block.type == 'bullets' %}
@@ -205,19 +224,28 @@ code {
   </section>
   {% elif sec_lower == 'body' %}
   <section class="letter-body">
-    {% for block in section.blocks %}
-      {% if block.type == 'paragraph' %}
+    {% for block in section.grouped_blocks %}
+      {% if block.type == 'entry_group' %}
+      <div class="entry-group">
+        <p class="entry-heading"><strong class="entry-title">{{ block.entry.title }}</strong>{% if block.entry.organisation %} <span class="entry-org">{{ block.entry.organisation }}</span>{% endif %}{% if block.entry.dates or block.entry.location %} <span class="entry-meta">{% if block.entry.dates %}<span class="entry-dates">{{ block.entry.dates }}</span>{% endif %}{% if block.entry.dates and block.entry.location %} {% endif %}{% if block.entry.location %}<span class="entry-location">{{ block.entry.location }}</span>{% endif %}</span>{% endif %}</p>
+        {% for child in block.children %}
+          {% if child.type == 'paragraph' %}
+          <p>{{ child.html }}</p>
+          {% elif child.type == 'bullets' %}
+          <ul>{% for item in child.items %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% elif block.type == 'paragraph' %}
       <p>{{ block.html }}</p>
       {% elif block.type == 'bullets' %}
       <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
-      {% elif block.type == 'entry' %}
-      <div class="entry"><strong>{{ block.title }}</strong>{% if block.organisation %} <span>{{ block.organisation }}</span>{% endif %}{% if block.dates %} <span>{{ block.dates }}</span>{% endif %}{% if block.location %} <span>{{ block.location }}</span>{% endif %}</div>
       {% endif %}
     {% endfor %}
   </section>
   {% elif sec_lower == 'closing' %}
   <section class="letter-closing">
-    {% for block in section.blocks %}
+    {% for block in section.grouped_blocks %}
       {% if block.type == 'paragraph' %}
       <p class="closing-lines">{% for l in (block.line_htmls or block.lines) %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
       {% elif block.type == 'bullets' %}
@@ -228,8 +256,25 @@ code {
   {% else %}
   <section class="letter-section">
     <h2 class="section-heading">{{ section.title }}</h2>
-    {% for block in section.blocks %}
-      {% if block.type == 'paragraph' %}
+    {% for block in section.grouped_blocks %}
+      {% if block.type == 'entry_group' %}
+      <div class="entry-group">
+        <p class="entry-heading"><strong class="entry-title">{{ block.entry.title }}</strong>{% if block.entry.organisation %} <span class="entry-org">{{ block.entry.organisation }}</span>{% endif %}{% if block.entry.dates or block.entry.location %} <span class="entry-meta">{% if block.entry.dates %}<span class="entry-dates">{{ block.entry.dates }}</span>{% endif %}{% if block.entry.dates and block.entry.location %} {% endif %}{% if block.entry.location %}<span class="entry-location">{{ block.entry.location }}</span>{% endif %}</span>{% endif %}</p>
+        {% for child in block.children %}
+          {% if child.type == 'paragraph' %}
+          <p>{{ child.html }}</p>
+          {% elif child.type == 'bullets' %}
+          <ul>{% for item in child.items %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% elif child.type == 'metadata' %}
+          <div class="metadata-list">
+            {% for item in child.items %}
+            <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span> <span class="meta-extra-val">{{ item.value }}</span></div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% elif block.type == 'paragraph' %}
       <p>{{ block.html }}</p>
       {% elif block.type == 'bullets' %}
       <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
@@ -239,8 +284,6 @@ code {
         <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span> <span class="meta-extra-val">{{ item.value }}</span></div>
         {% endfor %}
       </div>
-      {% elif block.type == 'entry' %}
-      <div class="entry"><strong>{{ block.title }}</strong>{% if block.organisation %} <span>{{ block.organisation }}</span>{% endif %}{% if block.dates %} <span>{{ block.dates }}</span>{% endif %}{% if block.location %} <span>{{ block.location }}</span>{% endif %}</div>
       {% endif %}
     {% endfor %}
   </section>

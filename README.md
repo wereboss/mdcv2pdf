@@ -307,7 +307,7 @@ cv2pdf examples/alex-morgan-cv.md \
   --out out/custom-font.pdf
 
 # Pair --font with --font-size and --line-height to tune typography & density
-cv2pdf examples/alex-morgan-cv.md --template srinath \
+cv2pdf examples/alex-morgan-cv.md --template classic \
   --font "DejaVu Sans" --font-size 9.5pt --line-height 1.25
 ```
 

@@ -1,5 +1,52 @@
 # Release Notes — `mdcv2pdf` (`cv2pdf`)
 
+## v0.2.0 — MVP 2 (Stage 2: PyMuPDF Offline PDF Rendering)
+
+**Release Date:** 2026-12-13  
+**Tag:** `v0.2.0`  
+**Verification:** 222 automated `pytest` tests passing (zero failures, zero skipped)
+
+### Highlights & Features
+- **Offline PyMuPDF PDF Engine (`pdf_renderer.py`):**
+  - Pinned single-wheel `PyMuPDF==1.28.2` (`pymupdf.Story` + `pymupdf.DocumentWriter`) requiring zero OS/apt libraries and zero network access.
+  - Exact CSS-unit to PDF-point geometry conversion (`mm`, `cm`, `in`, `pt`, `px`) for `A4`, `Letter`, and custom `<W><unit> x <H><unit>` page sizes with four-sided margins and degenerate content-area validation (exit code `2`).
+  - Local `.ttf`/`.otf` font embedding via `pymupdf.Archive` without altering intermediate `.html`, plus offline DejaVu Unicode font mounting.
+  - Upright, centred `8pt` `#666666` PDF margin-box print furniture (`footer`: `name-and-page-numbers`, `page-numbers`, `none`; `header`: `<text>` | `none`) isolated cleanly via `page.wrap_contents()` so furniture stays strictly within top/bottom margin bands and never appears in HTML `<body>`.
+  - Byte-identical deterministic PDF output across repeated runs (`subset_fonts()`, pinned metadata timestamps, stripped XMP metadata, deterministic save flags, xref-offset-preserving SHA-256 `/ID` normalization).
+  - Pluggable `pdf_backend` config hook (`"pymupdf"` built-in; optional `"weasyprint"` raises clear `RenderError` exit `3` with zero files written).
+- **CSS 2.1 Template Compatibility (`templates/`):**
+  - Upgraded all templates (`classic`, `modern`, `compact`, `letter`, plus local template layout) from CSS Flexbox/`gap` to CSS 2.1 `display: table` / `table-row` / `table-cell` with explicit inline spacing so both browsers and PyMuPDF `Story` align entries and metadata cleanly with zero injected punctuation in `<body>`.
+- **Pipeline & CLI (`pipeline.py`, `cli.py`):**
+  - Default `cv2pdf input.md [--config variant.yaml]` now atomically writes BOTH intermediate `.html` and `.pdf` (zero files on error), reports exact page count (`(1 page)` / `(N pages)`), and emits non-blocking `page_count_target` warnings (exit code `0`, zero truncation).
+  - Preserves 100% of MVP 1 flags (`--check`, `--html-only`, `--list-templates`, `--footer`, `--header`, styling/section overrides, exit codes `0`/`2`/`3`).
+
+### Quick Start
+```bash
+pip install -r requirements.txt
+pip install --no-build-isolation --no-deps -e .
+
+cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml
+# Wrote out/alex-morgan-cv.html
+# Wrote out/alex-morgan-cv.pdf (1 page)
+
+cv2pdf examples/alex-morgan-letter.md --template letter --out out/alex-morgan-letter.pdf
+# Wrote out/alex-morgan-letter.html
+# Wrote out/alex-morgan-letter.pdf (1 page)
+```
+
+### Release Assets & SHA-256 Checksums (`v0.2.0`)
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `mdcv2pdf-0.2.0-portable.zip` | 53,401 | `f4725ac5637a33d4c39f1055c93b8724d7834a5fe51139213e71da88abcd0176` |
+| `mdcv2pdf-0.2.0-py3-none-any.whl` | 31,737 | `16c8cf9d45732ac7507d5c00ac4e283866a9748a37824088271703a2d3e99381` |
+| `mdcv2pdf-0.2.0.tar.gz` | 32,951 | `372b20f5e9ed053af00a4bc412890138847e5e0d5933b01023e04cc812b48ee9` |
+
+### Next Stage
+- **MVP 3 (`v0.3.0` — Stage 3: Optional Fallback Backend & CLI Batch):** Optional WeasyPrint fallback backend (`pdf_backend: weasyprint` declared in template `defaults.yaml`) and CLI multi-file batch conversion (`--out-dir`).
+
+---
+
 ## v0.1.0 — MVP 1 (Stage 1: HTML First)
 
 **Release Date:** 2026-12-13  

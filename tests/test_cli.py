@@ -79,13 +79,30 @@ class TestCliEndToEnd:
         assert custom_out.is_file()
         assert str(custom_out) in res3.stdout
 
-    def test_default_pdf_invocation_exits_3_and_writes_zero_files(
+    def test_default_pdf_invocation_writes_html_and_pdf_and_exits_0(
         self, tmp_path: Path, examples_dir: Path
     ) -> None:
+        import pymupdf
+
         res = run_cli_subprocess([str(examples_dir / "alex-morgan-cv.md")], cwd=tmp_path)
-        assert res.returncode == 3
-        assert "stage 1" in res.stderr.lower() or "html-only" in res.stderr.lower()
-        assert list(tmp_path.iterdir()) == []
+        assert res.returncode == 0
+        assert res.stderr == ""
+        html_file = tmp_path / "alex-morgan-cv.html"
+        pdf_file = tmp_path / "alex-morgan-cv.pdf"
+        assert html_file.is_file()
+        assert pdf_file.is_file()
+        assert "Wrote alex-morgan-cv.html" in res.stdout
+        assert "Wrote alex-morgan-cv.pdf (1 page)" in res.stdout
+        with pymupdf.open(pdf_file) as doc:
+            assert doc.page_count == 1
+            text = doc[0].get_text()
+            assert "Alex Morgan" in text
+            assert "Data Engineering Lead" in text
+
+    def test_version_reports_0_2_0(self, tmp_path: Path) -> None:
+        res = run_cli_subprocess(["--version"], cwd=tmp_path)
+        assert res.returncode == 0
+        assert "cv2pdf 0.2.0" in res.stdout
 
     def test_default_pdf_invocation_still_exits_2_on_malformed_input(self, tmp_path: Path) -> None:
         bad = tmp_path / "broken.md"

@@ -149,6 +149,27 @@ class TestLivingDocumentationAndHygiene:
         for topic in required_topics:
             assert topic in content, f"FAQ.md missing required contract topic: {topic!r}"
 
+    def test_mvp2_documentation_extensions_present(self, repo_root: Path) -> None:
+        readme = (repo_root / "README.md").read_text(encoding="utf-8")
+        for topic in (
+            "PyMuPDF",
+            "pdf_backend",
+            "Warning: page count",
+            "byte-identical",
+            "Stage 2",
+        ):
+            assert topic in readme, f"README.md missing MVP 2 topic: {topic!r}"
+
+        faq = (repo_root / "FAQ.md").read_text(encoding="utf-8")
+        for topic in (
+            "page margins exceed",
+            "Warning: page count",
+            "weasyprint",
+            "pymupdf",
+            "Stage 2",
+        ):
+            assert topic in faq, f"FAQ.md missing MVP 2 topic: {topic!r}"
+
     def test_gitignore_excludes_required_secret_runtime_and_build_patterns(
         self, repo_root: Path
     ) -> None:

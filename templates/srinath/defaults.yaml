@@ -1,0 +1,11 @@
+font: "Arial, Helvetica, sans-serif"
+font_size: 10pt
+line_height: 1.25
+page_size: A4
+margins: 12.7mm
+spacing: compact
+accent_color: "#444444"
+page_count_target: 2
+document_type: cv
+footer: name-and-page-numbers
+header: none

@@ -1,0 +1,8 @@
+template: modern
+page_size: A4
+margins: 12.7mm
+font_size: 10pt
+line_height: 1.25
+accent_color: "#1f4e79"
+page_count_target: 2
+output: out/alex-morgan-cv.pdf

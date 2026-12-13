@@ -1,0 +1,11 @@
+font: "Georgia, 'DejaVu Serif', serif"
+font_size: 10pt
+line_height: 1.35
+page_size: A4
+margins: 15mm
+spacing: normal
+accent_color: "#222222"
+page_count_target: 2
+document_type: cv
+footer: name-and-page-numbers
+header: none

@@ -1,0 +1,45 @@
+# Secrets & credentials
+.env
+.env.*
+*.env
+*.pem
+*.key
+
+# Agent & runtime directories
+.gemini/
+global_agents/
+.agents/
+.agent/
+.agy/
+
+# Container build files
+Containerfile
+Dockerfile*
+
+# Python & build caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+.cache/
+.local/
+*.egg-info/
+build/
+
+# Database & SSH
+*.db
+*.sqlite
+instance/
+.ssh/
+
+# Local generated outputs
+out/
+
+# Superseded root drafts & standalone starter reference (root-only!)
+/Revised directive.txt
+/requirement-directive.md
+/md-cv-to-pdf-requirement-directive.old
+/template.html

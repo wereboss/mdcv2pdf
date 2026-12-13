@@ -1,0 +1,11 @@
+font: "DejaVu Sans, Arial, Helvetica, sans-serif"
+font_size: 10.5pt
+line_height: 1.4
+page_size: A4
+margins: 20mm
+spacing: normal
+accent_color: "#1f4e79"
+page_count_target: 1
+document_type: letter
+footer: name-and-page-numbers
+header: none

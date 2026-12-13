@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ document.name }}</title>
+<style>
+{{ font_face_css }}
+@page {
+  size: {{ css_page_size }};
+  margin: {{ config.margins.top }} {{ config.margins.right }} {{ config.margins.bottom }} {{ config.margins.left }};
+  {% if print_furniture.header_css %}
+  @top-center {
+    content: {{ print_furniture.header_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+  {% if print_furniture.footer_css %}
+  @bottom-center {
+    content: {{ print_furniture.footer_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+}
+* {
+  box-sizing: border-box;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+body {
+  margin: 0;
+  padding: 0;
+  font-family: {{ css_font_family }};
+  font-size: {{ config.font_size }};
+  line-height: {{ config.line_height }};
+  color: #111111;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+header.doc-header {
+  text-align: center;
+  margin-bottom: {{ spacing.section_gap }};
+  padding-bottom: 6pt;
+  border-bottom: 1.5pt solid {{ config.accent_color }};
+}
+h1.doc-name {
+  font-size: 20pt;
+  font-weight: 700;
+  color: {{ config.accent_color }};
+  margin: 0 0 3pt;
+  letter-spacing: 0.3pt;
+}
+.doc-headline {
+  font-size: 10.5pt;
+  font-style: italic;
+  color: #333333;
+  margin: 0 0 3pt;
+}
+.doc-contact {
+  font-size: 9.2pt;
+  color: #333333;
+  margin: 0;
+}
+.contact-line {
+  margin: 0;
+}
+section.cv-section {
+  margin-top: {{ spacing.section_gap }};
+}
+h2.section-heading {
+  font-size: 11.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5pt;
+  color: {{ config.accent_color }};
+  border-bottom: 1px solid {{ config.accent_color }};
+  margin: 0 0 {{ spacing.entry_gap }};
+  padding-bottom: 2pt;
+}
+.entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10pt;
+  margin: {{ spacing.entry_gap }} 0 2pt;
+}
+.entry-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8pt;
+}
+.entry-title {
+  font-weight: 700;
+  color: #111111;
+}
+.entry-org {
+  font-style: italic;
+  color: #333333;
+}
+.entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 8pt;
+  white-space: nowrap;
+  font-size: 9.2pt;
+  color: #444444;
+}
+.entry-location {
+  font-style: italic;
+}
+p {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+ul {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+  padding-left: 15pt;
+}
+li {
+  margin-bottom: {{ spacing.bullet_gap }};
+}
+.metadata-list {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+.metadata-row {
+  display: flex;
+  gap: 8pt;
+  margin-bottom: 2pt;
+}
+.meta-key {
+  font-weight: 700;
+  min-width: 80pt;
+}
+a {
+  color: {{ config.accent_color }};
+  text-decoration: none;
+}
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 0.92em;
+}
+</style>
+</head>
+<body>
+<header class="doc-header">
+  <h1 class="doc-name">{{ document.name }}</h1>
+  {% if document.headline %}
+  <p class="doc-headline">{{ document.headline }}</p>
+  {% endif %}
+  {% if document.contact_lines %}
+  <div class="doc-contact">
+    {% for line in document.contact_lines %}
+    <div class="contact-line">{{ line }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</header>
+{% for section in document.sections %}
+<section class="cv-section">
+  <h2 class="section-heading">{{ section.title }}</h2>
+  {% set is_closing = section.title.strip().lower() == 'closing' %}
+  {% for block in section.blocks %}
+    {% if block.type == 'entry' %}
+    <div class="entry">
+      <div class="entry-main">
+        <span class="entry-title">{{ block.title }}</span>
+        {% if block.organisation %}<span class="entry-org">{{ block.organisation }}</span>{% endif %}
+      </div>
+      {% if block.dates or block.location %}
+      <div class="entry-meta">
+        {% if block.dates %}<span class="entry-dates">{{ block.dates }}</span>{% endif %}
+        {% if block.location %}<span class="entry-location">{{ block.location }}</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% elif block.type == 'bullets' %}
+    <ul>
+      {% for item in block.items %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+    {% elif block.type == 'metadata' %}
+    <div class="metadata-list">
+      {% for item in block.items %}
+      <div class="metadata-row"><span class="meta-key">{{ item.key }}</span><span class="meta-val">{{ item.value }}</span></div>
+      {% endfor %}
+    </div>
+    {% else %}
+      {% if is_closing and block.lines %}
+      <p class="closing-lines">{% for l in (block.line_htmls or block.lines) %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+      {% else %}
+      <p>{{ block.html }}</p>
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+</section>
+{% endfor %}
+</body>
+</html>

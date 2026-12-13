@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ document.name }}</title>
+<style>
+{{ font_face_css }}
+@page {
+  size: {{ css_page_size }};
+  margin: {{ config.margins.top }} {{ config.margins.right }} {{ config.margins.bottom }} {{ config.margins.left }};
+  {% if print_furniture.header_css %}
+  @top-center {
+    content: {{ print_furniture.header_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+  {% if print_furniture.footer_css %}
+  @bottom-center {
+    content: {{ print_furniture.footer_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+}
+* {
+  box-sizing: border-box;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+body {
+  margin: 0;
+  padding: 0;
+  font-family: {{ css_font_family }};
+  font-size: {{ config.font_size }};
+  line-height: {{ config.line_height }};
+  color: #1a1a1a;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+header.sender-header {
+  margin-bottom: {{ spacing.section_gap }};
+  padding-bottom: 8pt;
+  border-bottom: 1.5pt solid {{ config.accent_color }};
+}
+h1.sender-name {
+  font-size: 18pt;
+  font-weight: 700;
+  color: {{ config.accent_color }};
+  margin: 0 0 2pt;
+}
+.sender-headline {
+  font-size: 10pt;
+  font-weight: 600;
+  color: #333333;
+  margin: 0 0 3pt;
+}
+.sender-contact {
+  font-size: 9pt;
+  color: #444444;
+  margin: 0;
+}
+.contact-line {
+  margin: 0;
+}
+.letter-metadata {
+  margin: {{ spacing.section_gap }} 0;
+}
+.meta-date {
+  margin: 0 0 {{ spacing.entry_gap }};
+  color: #333333;
+}
+.meta-recipient-block {
+  margin: 0 0 {{ spacing.entry_gap }};
+}
+.meta-recipient-line {
+  margin: 0;
+}
+.meta-subject {
+  font-weight: 700;
+  color: {{ config.accent_color }};
+  margin: {{ spacing.entry_gap }} 0 0;
+}
+.meta-extra-row {
+  display: flex;
+  gap: 8pt;
+  margin: 2pt 0 0;
+  font-size: 9.5pt;
+}
+.meta-extra-key {
+  font-weight: 700;
+  color: #333333;
+}
+.letter-salutation {
+  margin: {{ spacing.section_gap }} 0 {{ spacing.paragraph_gap }};
+}
+.letter-body {
+  margin: 0 0 {{ spacing.section_gap }};
+}
+.letter-body p {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+.letter-closing {
+  margin-top: {{ spacing.section_gap }};
+}
+.letter-section {
+  margin-top: {{ spacing.section_gap }};
+}
+h2.section-heading {
+  font-size: 11pt;
+  font-weight: 700;
+  color: {{ config.accent_color }};
+  border-bottom: 1px solid {{ config.accent_color }};
+  margin: 0 0 {{ spacing.entry_gap }};
+  padding-bottom: 2pt;
+}
+p {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+ul {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+  padding-left: 15pt;
+}
+li {
+  margin-bottom: {{ spacing.bullet_gap }};
+}
+a {
+  color: {{ config.accent_color }};
+  text-decoration: none;
+}
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 0.92em;
+}
+</style>
+</head>
+<body>
+<header class="sender-header">
+  <h1 class="sender-name">{{ document.name }}</h1>
+  {% if document.headline %}
+  <p class="sender-headline">{{ document.headline }}</p>
+  {% endif %}
+  {% if document.contact_lines %}
+  <div class="sender-contact">
+    {% for line in document.contact_lines %}
+    <div class="contact-line">{{ line }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</header>
+{% if document.letter_metadata %}
+{% set date_val = document.get_metadata('date') %}
+{% set recipient_val = document.get_metadata('recipient') %}
+{% set org_val = document.get_metadata('organisation') %}
+{% set addr_val = document.get_metadata('address') %}
+{% set subject_val = document.get_metadata('subject') %}
+<section class="letter-metadata">
+  {% if date_val %}
+  <div class="meta-date">{{ date_val }}</div>
+  {% endif %}
+  {% if recipient_val or org_val or addr_val %}
+  <div class="meta-recipient-block">
+    {% if recipient_val %}<div class="meta-recipient-line">{{ recipient_val }}</div>{% endif %}
+    {% if org_val %}<div class="meta-recipient-line">{{ org_val }}</div>{% endif %}
+    {% if addr_val %}<div class="meta-recipient-line">{{ addr_val }}</div>{% endif %}
+  </div>
+  {% endif %}
+  {% if subject_val %}
+  <div class="meta-subject">{{ subject_val }}</div>
+  {% endif %}
+  {% for item in document.letter_metadata %}
+    {% if item.key.strip().lower() not in ['date', 'recipient', 'organisation', 'address', 'subject'] %}
+    <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span><span class="meta-extra-val">{{ item.value }}</span></div>
+    {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+{% for section in document.sections %}
+  {% set sec_lower = section.title.strip().lower() %}
+  {% if sec_lower == 'salutation' %}
+  <section class="letter-salutation">
+    {% for block in section.blocks %}
+      {% if block.type == 'paragraph' %}
+      <p>{{ block.html }}</p>
+      {% elif block.type == 'bullets' %}
+      <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% elif sec_lower == 'body' %}
+  <section class="letter-body">
+    {% for block in section.blocks %}
+      {% if block.type == 'paragraph' %}
+      <p>{{ block.html }}</p>
+      {% elif block.type == 'bullets' %}
+      <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% elif block.type == 'entry' %}
+      <div class="entry"><strong>{{ block.title }}</strong>{% if block.organisation %} <span>{{ block.organisation }}</span>{% endif %}{% if block.dates %} <span>{{ block.dates }}</span>{% endif %}{% if block.location %} <span>{{ block.location }}</span>{% endif %}</div>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% elif sec_lower == 'closing' %}
+  <section class="letter-closing">
+    {% for block in section.blocks %}
+      {% if block.type == 'paragraph' %}
+      <p class="closing-lines">{% for l in (block.line_htmls or block.lines) %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+      {% elif block.type == 'bullets' %}
+      <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="letter-section">
+    <h2 class="section-heading">{{ section.title }}</h2>
+    {% for block in section.blocks %}
+      {% if block.type == 'paragraph' %}
+      <p>{{ block.html }}</p>
+      {% elif block.type == 'bullets' %}
+      <ul>{% for item in block.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% elif block.type == 'metadata' %}
+      <div class="metadata-list">
+        {% for item in block.items %}
+        <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span><span class="meta-extra-val">{{ item.value }}</span></div>
+        {% endfor %}
+      </div>
+      {% elif block.type == 'entry' %}
+      <div class="entry"><strong>{{ block.title }}</strong>{% if block.organisation %} <span>{{ block.organisation }}</span>{% endif %}{% if block.dates %} <span>{{ block.dates }}</span>{% endif %}{% if block.location %} <span>{{ block.location }}</span>{% endif %}</div>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+{% endfor %}
+</body>
+</html>

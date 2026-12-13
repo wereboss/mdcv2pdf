@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ document.name }}</title>
+<style>
+{{ font_face_css }}
+@page {
+  size: {{ css_page_size }};
+  margin: {{ config.margins.top }} {{ config.margins.right }} {{ config.margins.bottom }} {{ config.margins.left }};
+  {% if print_furniture.header_css %}
+  @top-center {
+    content: {{ print_furniture.header_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+  {% if print_furniture.footer_css %}
+  @bottom-center {
+    content: {{ print_furniture.footer_css }};
+    font-family: {{ css_font_family }};
+    font-size: 8pt;
+    color: #666666;
+  }
+  {% endif %}
+}
+* {
+  box-sizing: border-box;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+body {
+  margin: 0;
+  padding: 0;
+  font-family: {{ css_font_family }};
+  font-size: {{ config.font_size }};
+  line-height: {{ config.line_height }};
+  color: #111111;
+  hyphens: none;
+  -webkit-hyphens: none;
+  -moz-hyphens: none;
+}
+h1 {
+  font-size: 20pt;
+  text-align: center;
+  margin: 0 0 2pt;
+}
+.contact, .headline {
+  text-align: center;
+  margin: 0 0 3pt;
+}
+.contact-line {
+  margin: 0;
+}
+h2 {
+  font-size: 11pt;
+  border-bottom: 1px solid {{ config.accent_color }};
+  margin: {{ spacing.section_gap }} 0 4pt;
+  padding-bottom: 2pt;
+}
+p {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+ul {
+  margin: 0 0 4pt;
+  padding-left: 14pt;
+}
+li {
+  margin-bottom: {{ spacing.bullet_gap }};
+}
+.entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8pt;
+  margin: {{ spacing.entry_gap }} 0 2pt;
+}
+.entry-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6pt;
+}
+.entry-title {
+  font-weight: 700;
+}
+.entry-org {
+  font-weight: 700;
+}
+.entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 6pt;
+  white-space: nowrap;
+  color: #333333;
+}
+.metadata-list {
+  margin: 0 0 {{ spacing.paragraph_gap }};
+}
+.metadata-row {
+  display: flex;
+  gap: 8pt;
+  margin-bottom: 2pt;
+}
+.meta-key {
+  font-weight: 700;
+  min-width: 78pt;
+}
+a {
+  color: {{ config.accent_color }};
+  text-decoration: none;
+}
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 0.92em;
+}
+</style>
+</head>
+<body>
+<h1>{{ document.name }}</h1>
+{% if document.contact_lines %}
+<div class="contact">
+  {% for line in document.contact_lines %}
+  <div class="contact-line">{{ line }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if document.headline %}
+<p class="headline"><em>{{ document.headline }}</em></p>
+{% endif %}
+{% for section in document.sections %}
+<section class="cv-section">
+  <h2>{{ section.title }}</h2>
+  {% set is_closing = section.title.strip().lower() == 'closing' %}
+  {% for block in section.blocks %}
+    {% if block.type == 'entry' %}
+    <div class="entry">
+      <div class="entry-main">
+        {% if block.source_form == 'bold' and block.raw_bold %}
+        <span class="entry-title">{{ block.raw_bold }}</span>
+        {% else %}
+        <span class="entry-title">{{ block.title }}</span>
+        {% if block.organisation %}<span class="entry-org">{{ block.organisation }}</span>{% endif %}
+        {% endif %}
+      </div>
+      {% if block.dates or block.location %}
+      <div class="entry-meta">
+        {% if block.dates %}<span class="entry-dates">{{ block.dates }}</span>{% endif %}
+        {% if block.location %}<span class="entry-location">{{ block.location }}</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% elif block.type == 'bullets' %}
+    <ul>
+      {% for item in block.items %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+    {% elif block.type == 'metadata' %}
+    <div class="metadata-list">
+      {% for item in block.items %}
+      <div class="metadata-row"><span class="meta-key">{{ item.key }}</span><span class="meta-val">{{ item.value }}</span></div>
+      {% endfor %}
+    </div>
+    {% else %}
+      {% if is_closing and block.lines %}
+      <p class="closing-lines">{% for l in (block.line_htmls or block.lines) %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+      {% else %}
+      <p>{{ block.html }}</p>
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+</section>
+{% endfor %}
+</body>
+</html>

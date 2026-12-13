@@ -323,6 +323,9 @@ def _draw_margin_furniture(
                 drew_any = True
 
         if drew_any:
+            # Wrap Story/DocumentWriter's page stream in q...Q so its inverted
+            # Y-axis CTM does not flip appended TextWriter margin-box furniture.
+            page.wrap_contents()
             tw.write_text(page)
 
 

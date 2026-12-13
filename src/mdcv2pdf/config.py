@@ -25,6 +25,7 @@ _HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _MARGIN_SIDES = frozenset({"top", "right", "bottom", "left"})
 _FOOTER_MODES = frozenset({"name-and-page-numbers", "page-numbers", "none"})
 _DOCUMENT_TYPES = frozenset({"cv", "letter"})
+_RECOGNISED_PDF_BACKENDS = frozenset({"pymupdf", "weasyprint"})
 
 BUILTIN_DEFAULTS: dict[str, Any] = {
     "template": "classic",
@@ -43,6 +44,7 @@ BUILTIN_DEFAULTS: dict[str, Any] = {
     "footer": "name-and-page-numbers",
     "header": "none",
     "document_type": "cv",
+    "pdf_backend": "pymupdf",
 }
 
 RECOGNISED_CONFIG_KEYS = frozenset(BUILTIN_DEFAULTS.keys())
@@ -92,6 +94,8 @@ class ResolvedConfig:
     footer: str
     header: str
     document_type: str
+    font_file_path: Optional[Path] = None
+    pdf_backend: str = "pymupdf"
 
 
 _SPACING_PRESETS: dict[str, SpacingTokens] = {
@@ -256,10 +260,10 @@ def _resolve_font(
     base_dir: Optional[Path],
     source: Optional[str],
     line: Optional[int],
-) -> tuple[str, str, Optional[str]]:
+) -> tuple[str, str, Optional[str], Optional[Path]]:
     """Validate `font` as a system font family or local `.ttf`/`.otf` file.
 
-    Returns `(raw_font, css_font_family, optional_font_face_css)`.
+    Returns `(raw_font, css_font_family, optional_font_face_css, optional_font_file_path)`.
     """
     if not isinstance(value, str) or not value.strip():
         raise ValidationError(
@@ -297,10 +301,10 @@ def _resolve_font(
             f"  src: url('{uri}') format('{fmt}');\n"
             "}"
         )
-        return cleaned, "'mdcv2pdf-custom-font', sans-serif", font_face
+        return cleaned, "'mdcv2pdf-custom-font', sans-serif", font_face, resolved
 
     # System font stack / family name
-    return cleaned, cleaned, None
+    return cleaned, cleaned, None, None
 
 
 def _validate_line_height(
@@ -512,6 +516,28 @@ def _validate_output(
     return value.strip()
 
 
+def _validate_pdf_backend(
+    value: Any,
+    *,
+    source: Optional[str],
+    line: Optional[int],
+) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(
+            "invalid pdf_backend: expected 'pymupdf' or 'weasyprint'",
+            source=source,
+            line=line,
+        )
+    cleaned = value.strip().lower()
+    if cleaned not in _RECOGNISED_PDF_BACKENDS:
+        raise ValidationError(
+            f"invalid pdf_backend '{value}': expected 'pymupdf' or 'weasyprint'",
+            source=source,
+            line=line,
+        )
+    return cleaned
+
+
 def load_config_file(path: Path) -> dict[str, Any]:
     """Load and validate a YAML (`.yaml`/`.yml`) or JSON (`.json`) configuration file."""
     cfg_path = Path(path)
@@ -702,7 +728,7 @@ def resolve_config(
     )
 
     f_src, f_line, f_base = _prov("font")
-    font, css_font_family, font_face_css = _resolve_font(
+    font, css_font_family, font_face_css, font_file_path = _resolve_font(
         merged["font"], base_dir=f_base, source=f_src, line=f_line
     )
 
@@ -765,6 +791,11 @@ def resolve_config(
         merged["document_type"], source=dt_src, line=dt_line
     )
 
+    pb_src, pb_line, _ = _prov("pdf_backend")
+    pdf_backend = _validate_pdf_backend(
+        merged["pdf_backend"], source=pb_src, line=pb_line
+    )
+
     resolved = ResolvedConfig(
         template=template_info.name,
         page_size=page_size,
@@ -791,6 +822,8 @@ def resolve_config(
         footer=footer,
         header=header,
         document_type=document_type,
+        font_file_path=font_file_path,
+        pdf_backend=pdf_backend,
     )
     return resolved, template_info
 

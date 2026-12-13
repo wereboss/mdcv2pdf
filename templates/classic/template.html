@@ -83,17 +83,17 @@ h2.section-heading {
   padding-bottom: 2pt;
 }
 .entry {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10pt;
+  display: table;
+  width: 100%;
   margin: {{ spacing.entry_gap }} 0 2pt;
 }
+.entry-row {
+  display: table-row;
+}
 .entry-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8pt;
+  display: table-cell;
+  text-align: left;
+  vertical-align: baseline;
 }
 .entry-title {
   font-weight: 700;
@@ -102,18 +102,20 @@ h2.section-heading {
 .entry-org {
   font-style: italic;
   color: #333333;
+  padding-left: 6pt;
 }
 .entry-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  column-gap: 8pt;
+  display: table-cell;
+  text-align: right;
+  vertical-align: baseline;
   white-space: nowrap;
+  padding-left: 10pt;
   font-size: 9.2pt;
   color: #444444;
 }
 .entry-location {
   font-style: italic;
+  padding-left: 6pt;
 }
 p {
   margin: 0 0 {{ spacing.paragraph_gap }};
@@ -126,16 +128,22 @@ li {
   margin-bottom: {{ spacing.bullet_gap }};
 }
 .metadata-list {
+  display: table;
+  width: 100%;
   margin: 0 0 {{ spacing.paragraph_gap }};
 }
 .metadata-row {
-  display: flex;
-  gap: 8pt;
-  margin-bottom: 2pt;
+  display: table-row;
 }
 .meta-key {
+  display: table-cell;
   font-weight: 700;
-  min-width: 80pt;
+  width: 90pt;
+  padding: 0 8pt 2pt 0;
+}
+.meta-val {
+  display: table-cell;
+  padding: 0 0 2pt 0;
 }
 a {
   color: {{ config.accent_color }};
@@ -168,16 +176,16 @@ code {
   {% for block in section.blocks %}
     {% if block.type == 'entry' %}
     <div class="entry">
-      <div class="entry-main">
-        <span class="entry-title">{{ block.title }}</span>
-        {% if block.organisation %}<span class="entry-org">{{ block.organisation }}</span>{% endif %}
+      <div class="entry-row">
+        <div class="entry-main">
+          <span class="entry-title">{{ block.title }}</span>{% if block.organisation %} <span class="entry-org">{{ block.organisation }}</span>{% endif %}
+        </div>
+        {% if block.dates or block.location %}
+        <div class="entry-meta">
+          {% if block.dates %}<span class="entry-dates">{{ block.dates }}</span>{% endif %}{% if block.dates and block.location %} {% endif %}{% if block.location %}<span class="entry-location">{{ block.location }}</span>{% endif %}
+        </div>
+        {% endif %}
       </div>
-      {% if block.dates or block.location %}
-      <div class="entry-meta">
-        {% if block.dates %}<span class="entry-dates">{{ block.dates }}</span>{% endif %}
-        {% if block.location %}<span class="entry-location">{{ block.location }}</span>{% endif %}
-      </div>
-      {% endif %}
     </div>
     {% elif block.type == 'bullets' %}
     <ul>
@@ -188,7 +196,7 @@ code {
     {% elif block.type == 'metadata' %}
     <div class="metadata-list">
       {% for item in block.items %}
-      <div class="metadata-row"><span class="meta-key">{{ item.key }}</span><span class="meta-val">{{ item.value }}</span></div>
+      <div class="metadata-row"><span class="meta-key">{{ item.key }}</span> <span class="meta-val">{{ item.value }}</span></div>
       {% endfor %}
     </div>
     {% else %}

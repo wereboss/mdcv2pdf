@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any, Optional, Sequence
 
 from mdcv2pdf import __version__
-from mdcv2pdf.errors import MdCv2PdfError, RenderError, ValidationError
-from mdcv2pdf.pipeline import check_document, render_document_html
+from mdcv2pdf.errors import MdCv2PdfError, ValidationError
+from mdcv2pdf.pipeline import check_document, render_document_html, render_document_pdf
 from mdcv2pdf.templates import discover_templates
 
 
@@ -182,7 +182,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.tui:
             raise ValidationError(
                 "interactive TUI (--tui) is planned for Stage 4 and is not available in "
-                "MVP 1 (Stage 1: HTML First). Use --check or --html-only."
+                "MVP 2 (Stage 2: PyMuPDF PDF). Use --check, --html-only, or standard PDF conversion."
             )
 
         if args.list_templates:
@@ -225,19 +225,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"Wrote {render_res.output_path}")
             return 0
 
-        # Default PDF invocation in MVP 1 (Stage 1: HTML First):
-        # Validate input/config/template first so malformed input still exits 2;
-        # then report Stage 1 HTML-only scope and exit 3 without writing files.
-        check_document(
+        out_path = Path(args.out) if args.out else None
+        pdf_res = render_document_pdf(
             input_path,
             config_path=config_path,
             cli_overrides=cli_overrides,
             templates_dir=templates_dir,
+            out_path=out_path,
+            write=True,
         )
-        raise RenderError(
-            "PDF rendering is not yet enabled in MVP 1 (Stage 1: HTML First). "
-            "Use --html-only to generate HTML or --check to validate without writing files."
-        )
+        page_label = "page" if pdf_res.page_count == 1 else "pages"
+        print(f"Wrote {pdf_res.html_output_path}")
+        print(f"Wrote {pdf_res.pdf_output_path} ({pdf_res.page_count} {page_label})")
+        if pdf_res.warning:
+            print(pdf_res.warning)
+        return 0
 
     except MdCv2PdfError as exc:
         print(exc.format_error(), file=sys.stderr)

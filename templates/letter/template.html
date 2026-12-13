@@ -85,15 +85,25 @@ h1.sender-name {
   color: {{ config.accent_color }};
   margin: {{ spacing.entry_gap }} 0 0;
 }
+.metadata-list {
+  display: table;
+  width: 100%;
+  margin: 4pt 0 0;
+}
 .meta-extra-row {
-  display: flex;
-  gap: 8pt;
-  margin: 2pt 0 0;
+  display: table-row;
   font-size: 9.5pt;
 }
 .meta-extra-key {
+  display: table-cell;
   font-weight: 700;
   color: #333333;
+  width: 90pt;
+  padding: 0 8pt 2pt 0;
+}
+.meta-extra-val {
+  display: table-cell;
+  padding: 0 0 2pt 0;
 }
 .letter-salutation {
   margin: {{ spacing.section_gap }} 0 {{ spacing.paragraph_gap }};
@@ -172,11 +182,13 @@ code {
   {% if subject_val %}
   <div class="meta-subject">{{ subject_val }}</div>
   {% endif %}
+  <div class="metadata-list">
   {% for item in document.letter_metadata %}
     {% if item.key.strip().lower() not in ['date', 'recipient', 'organisation', 'address', 'subject'] %}
-    <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span><span class="meta-extra-val">{{ item.value }}</span></div>
+    <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span> <span class="meta-extra-val">{{ item.value }}</span></div>
     {% endif %}
   {% endfor %}
+  </div>
 </section>
 {% endif %}
 {% for section in document.sections %}
@@ -224,7 +236,7 @@ code {
       {% elif block.type == 'metadata' %}
       <div class="metadata-list">
         {% for item in block.items %}
-        <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span><span class="meta-extra-val">{{ item.value }}</span></div>
+        <div class="meta-extra-row"><span class="meta-extra-key">{{ item.key }}</span> <span class="meta-extra-val">{{ item.value }}</span></div>
         {% endfor %}
       </div>
       {% elif block.type == 'entry' %}

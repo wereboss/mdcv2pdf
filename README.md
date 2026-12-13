@@ -1,6 +1,6 @@
 # `mdcv2pdf` (`cv2pdf`)
 
-Offline Markdown CV and cover letter converter that transforms pure, structured Markdown into clean, printable HTML (and, in Stage 2, deterministic PDF) through configurable Jinja2 HTML templates.
+Offline Markdown CV and cover letter converter that transforms pure, structured Markdown into clean, printable HTML and deterministic offline PDF through configurable Jinja2 HTML templates.
 
 ---
 
@@ -8,15 +8,16 @@ Offline Markdown CV and cover letter converter that transforms pure, structured 
 
 - **Single Source of Truth:** Your Markdown file owns 100% of your content. You never edit HTML to update dates, bullets, or wording.
 - **Separation of Concerns:** Templates (`templates/<name>/`) govern visual layout; configuration files and CLI flags govern styling, section filtering, ordering, and print furniture.
-- **100% Offline & Pinned:** Runs completely offline with pinned Python dependencies (`Jinja2`, `MarkupSafe`, `PyYAML`). No network calls, no remote fonts, no telemetry, and no OS/system library requirements.
+- **100% Offline & Pinned:** Runs completely offline with pinned Python dependencies (`Jinja2`, `MarkupSafe`, `PyYAML`, `PyMuPDF`). No network calls, no remote fonts, no telemetry, and no OS/system library requirements.
 - **Exact Text Fidelity & Zero Introduced Characters:**
   - Zero smart typography conversions (`--`, `---`, straight quotes `'..."`, and `...` are never rewritten).
   - Automatic hyphenation is disabled in every stylesheet (`hyphens: none; -webkit-hyphens: none; -moz-hyphens: none;`).
   - Templates never inject literal dashes, pipes, or decorative text punctuation between author fields in HTML `<body>`; visual separation relies purely on CSS layout, spacing, typography, and borders.
-- **Progressive Delivery (Current Baseline: MVP 1 — Stage 1: HTML First):**
-  - **Stage 1 (MVP 1, current):** Full Markdown parser, strict `file:line` validator, 5-layer configuration cascade, section filtering & reordering, print furniture `@page` CSS margin boxes, Jinja2 HTML rendering, template collection, and `cv2pdf` CLI (`--check`, `--html-only`, `--list-templates`).
-  - **Stage 2 (Planned):** Offline PyMuPDF (`fitz.Story`) deterministic PDF rendering and page-count target warnings.
-  - **Stage 3 (Planned):** Optional WeasyPrint fallback backend (declared per template) and CLI multi-file batch mode (`--out-dir`).
+- **Deterministic Output:** Identical inputs produce byte-identical HTML and byte-identical PDFs (pinned metadata timestamps, stripped XMP metadata, and deterministic trailer `/ID` normalization) with identical page counts and extracted text.
+- **Progressive Delivery (Current Baseline: MVP 2 — Stage 2: PyMuPDF Offline PDF Rendering):**
+  - **Stage 1 (MVP 1, completed):** Full Markdown parser, strict `file:line` validator, 5-layer configuration cascade, section filtering & reordering, print furniture `@page` CSS margin boxes, Jinja2 HTML rendering, template collection, and `cv2pdf` CLI (`--check`, `--html-only`, `--list-templates`).
+  - **Stage 2 (MVP 2, current):** Offline PyMuPDF (`pymupdf.Story`) deterministic PDF rendering, co-emitted intermediate `.html` + `.pdf`, PDF margin-box print furniture, exact page-count reporting, non-blocking `page_count_target` warnings, and pluggable `pdf_backend` config hook.
+  - **Stage 3 (Planned):** Optional WeasyPrint fallback backend (declared per template via `pdf_backend: weasyprint`) and CLI multi-file batch mode (`--out-dir`).
   - **Stage 4 (Planned):** Interactive Textual TUI (`cv2pdf --tui`) with batch queue and cross-platform packaging.
 
 ---
@@ -30,7 +31,7 @@ Requires **Python 3.10+**.
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 2. Install pinned offline dependencies
+# 2. Install pinned offline dependencies (includes PyMuPDF — zero OS/apt libs required)
 pip install -r requirements.txt
 
 # 3. Install mdcv2pdf in editable mode (exposes the `cv2pdf` CLI)
@@ -54,8 +55,9 @@ Markdown File (+ optional YAML frontmatter)
   └─► parser.py & inline.py     # Typed dataclasses + single-pass inline tokenizer
         └─► config.py           # Two-phase 5-layer configuration cascade
               └─► validator.py  # Template-aware structural rules + section control
-                    └─► renderer.py  # Jinja2 (autoescape=True) + @page print furniture CSS
-                          └─► Standalone deterministic HTML (Stage 1)
+                    └─► renderer.py      # Jinja2 (autoescape=True) + @page print furniture CSS
+                          └─► pdf_renderer.py  # PyMuPDF (Story) offline deterministic PDF + margin furniture
+                                └─► Intermediate .html + deterministic .pdf (with page-count reporting)
 ```
 
 ### Core Modules (`src/mdcv2pdf/`)
@@ -66,10 +68,11 @@ Markdown File (+ optional YAML frontmatter)
 | `inline.py` | Single-pass inline Markdown tokenizer (`code`, `links`, `***bold italic***`, `**bold**`, `*italic*`) with exact text fidelity and unclosed-marker validation. |
 | `parser.py` | UTF-8 file loader, optional YAML frontmatter parser with 1-indexed physical line tracking, header parser, hybrid Form 1/Form 2 entry parser, bullet continuation parser, and `## Metadata` parser. |
 | `templates.py` | Zero-code discovery of `templates/<name>/` and optional `--templates-dir` overrides. |
-| `config.py` | Two-phase 5-layer configuration merge, schema validation, local `.ttf`/`.otf` `@font-face` support, and case-insensitive section filtering/ordering. |
+| `config.py` | Two-phase 5-layer configuration merge, schema validation (`pdf_backend`, local `.ttf`/`.otf` `@font-face` + `font_file_path`), and case-insensitive section filtering/ordering. |
 | `validator.py` | Semantic & template-aware validation (e.g., letter `## Body` requirement, non-empty filtered section set). |
 | `renderer.py` | Jinja2 `Environment(autoescape=True)` renderer and CSS-escaped `@page` print furniture builder. |
-| `pipeline.py` | Shared orchestration (`check_document`, `render_document_html`) used by CLI and future TUI, ensuring atomic-safe writes (zero files written on any error). |
+| `pdf_renderer.py` | Offline PyMuPDF (`pymupdf.Story`) PDF renderer with exact CSS-to-points page/margin geometry, `Archive` font embedding, centred PDF margin-box print furniture, byte-identical determinism, and `pdf_backend` dispatch hook. |
+| `pipeline.py` | Shared orchestration (`check_document`, `render_document_html`, `render_document_pdf`) used by CLI and future TUI, ensuring atomic-safe writes (zero files written on any error). |
 | `errors.py` | Structured located errors: `ValidationError` (exit `2`) and `RenderError` (exit `3`). |
 | `cli.py` | `argparse` CLI entry point (`cv2pdf`). |
 
@@ -190,15 +193,16 @@ Phase 1 resolves the effective `template` name (`built-in < frontmatter < config
 | `footer` | `str` | `"name-and-page-numbers"` | `"name-and-page-numbers"`, `"page-numbers"`, or `"none"` |
 | `header` | `str` | `"none"` | `"none"` or running header string rendered in `@top-center` |
 | `document_type` | `str` | `"cv"` | Template hint in `defaults.yaml`: `"cv"` or `"letter"` |
+| `pdf_backend` | `str` | `"pymupdf"` | Offline PDF backend (`"pymupdf"` built-in; `"weasyprint"` reserved for Stage 3 optional fallback) |
 
-### Print Furniture (`@page` CSS Margin Boxes)
+### Print Furniture (`@page` CSS & PDF Margin Boxes)
 
-Print headers and footers live exclusively inside `@page` `@top-center` / `@bottom-center` CSS margin boxes inside `<style>` — never injected into HTML `<body>`:
-- `footer: name-and-page-numbers` → `"<Name> — page " counter(page) " of " counter(pages)`
-- `footer: page-numbers` → `"page " counter(page) " of " counter(pages)`
-- `footer: none` → `@bottom-center` omitted
-- `header: "<text>"` → `"<text>"` in `@top-center`
-- `header: none` → `@top-center` omitted
+Print headers and footers live exclusively inside page margins — in `@page` `@top-center` / `@bottom-center` CSS margin boxes inside `<style>` for HTML, and drawn inside the PDF top/bottom margin bands (`8pt`, `#666666`, centred, Unicode-capable font) during PyMuPDF rendering — never injected into HTML `<body>`:
+- `footer: name-and-page-numbers` → `"<Name> — page " counter(page) " of " counter(pages)` (`<Name> — page 1 of N`)
+- `footer: page-numbers` → `"page " counter(page) " of " counter(pages)` (`page 1 of N`)
+- `footer: none` → footer omitted
+- `header: "<text>"` → `"<text>"` in top margin box
+- `header: none` → header omitted
 
 ---
 
@@ -218,7 +222,7 @@ Print headers and footers live exclusively inside `@page` `@top-center` / `@bott
 Adding a new template requires **zero Python code changes**:
 
 1. Create a directory `templates/<my_template>/` (or pass `--templates-dir /path/to/custom_templates`).
-2. Add `template.html` (Jinja2 template using `document`, `config`, `spacing`, `css_page_size`, `css_font_family`, `font_face_css`, and `print_furniture`).
+2. Add `template.html` (Jinja2 template using `document`, `config`, `spacing`, `css_page_size`, `css_font_family`, `font_face_css`, and `print_furniture`). Use CSS 2.1 layout rules (such as `display: table` / `table-row` / `table-cell`) for crisp rendering in both browsers and PyMuPDF `Story`.
 3. Optionally add `defaults.yaml` with any configuration defaults for that template.
 4. Run `cv2pdf --list-templates` to confirm automatic discovery, then render with `--template <my_template>`.
 
@@ -241,23 +245,39 @@ cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml --check
 # Valid. Template: modern. Sections: Selected Achievements, Core Stack, Experience, Education. No files written.
 ```
 
-### Render Intermediate HTML (`--html-only`)
+### Render Offline PDF + Intermediate HTML (Default)
 
 ```bash
-# Standard CV with variant config
-cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml --html-only
+# Standard CV conversion (always writes intermediate .html alongside .pdf and reports page count)
+cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml
 # Wrote out/alex-morgan-cv.html
+# Wrote out/alex-morgan-cv.pdf (1 page)
 
 # Switch template, filter sections, and reorder
 cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml \
   --template compact \
   --exclude Education \
   --section-order "Selected Achievements,Experience,Core Stack" \
-  --html-only --out out/alex-morgan-compact.html
+  --out out/alex-morgan-compact.pdf
 
-# Render cover letter
-cv2pdf examples/alex-morgan-letter.md --template letter \
-  --html-only --out out/alex-morgan-letter.html
+# Render cover letter (1 page)
+cv2pdf examples/alex-morgan-letter.md --template letter --out out/alex-morgan-letter.pdf
+# Wrote out/alex-morgan-letter.html
+# Wrote out/alex-morgan-letter.pdf (1 page)
+
+# Long content exceeding page_count_target emits a non-blocking warning (exit code 0, zero truncation)
+cv2pdf long-cv.md --config examples/variant.yaml --page-target 2
+# Wrote out/long-cv.html
+# Wrote out/long-cv.pdf (3 pages)
+# Warning: page count 3 exceeds target 2. Full content rendered.
+```
+
+### Render Intermediate HTML Only (`--html-only`)
+
+```bash
+# Standard CV HTML-only preview
+cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml --html-only
+# Wrote out/alex-morgan-cv.html
 
 # Override print furniture and styling on the fly
 cv2pdf examples/alex-morgan-hybrid-cv.md --html-only \
@@ -270,6 +290,6 @@ cv2pdf examples/alex-morgan-hybrid-cv.md --html-only \
 
 | Exit Code | Meaning |
 | --- | --- |
-| `0` | Success (`--check` valid, `--html-only` wrote HTML, or `--list-templates`). |
-| `2` | Validation or input error (malformed Markdown, invalid config, missing input/config/template/font, `--tui` unavailable in Stage 1). Prints plain-language `file:line: message` to `stderr`; **zero files written**. |
-| `3` | Rendering error (template error, output write error, or PDF render requested without `--html-only`/`--check` in Stage 1). Prints diagnostic to `stderr`; **zero partial files written**. |
+| `0` | Success (`--check` valid, `--html-only` wrote HTML, PDF + HTML written including non-blocking page-target warnings, or `--list-templates`). |
+| `2` | Validation or input error (malformed Markdown, invalid config, degenerate margins exceeding page size, missing input/config/template/font, `--tui` unavailable in Stage 2). Prints plain-language `file:line: message` to `stderr`; **zero files written**. |
+| `3` | Rendering error (template error, PDF engine failure, unavailable optional `pdf_backend`, or output write error). Prints diagnostic to `stderr`; **zero partial files written**. |

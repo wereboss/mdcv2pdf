@@ -44,7 +44,19 @@ Any template declaring `document_type: letter` in its `defaults.yaml` (including
 Your `--include` / `--exclude` (or config `include_sections` / `exclude_sections`) rules filtered out every active section. Run `cv2pdf <file> --check` without filters to verify exact section names (matching is case-insensitive).
 
 ### 9. `font file not found`
-When `font` ends with `.ttf` or `.otf`, `mdcv2pdf` verifies that the local font file exists on disk and embeds an offline `file://` `@font-face` rule. Verify the path relative to the config file or current working directory, or use a system font family name (e.g., `DejaVu Sans`).
+When `font` ends with `.ttf` or `.otf`, `mdcv2pdf` verifies that the local font file exists on disk, embeds an offline `file://` `@font-face` rule in the intermediate `.html`, and passes the font directory to PyMuPDF via `pymupdf.Archive` so the exact font is embedded directly in the PDF offline. Verify the path relative to the config file or current working directory, or use a system font family name (e.g., `DejaVu Sans`).
+
+### 10. `page margins exceed configured page size; no printable content area remains`
+This error (exit code `2`, zero files written) occurs when `left + right >= page_width` or `top + bottom >= page_height` (for example, `margins: 120mm` on A4). Reduce your margins or choose a larger `page_size`.
+
+### 11. Why did my header or footer not appear when I set very small margins (e.g. `margins: 0mm`)?
+Print furniture (`8pt`, `#666666`, centred) is drawn strictly inside the top/bottom page margin bands so it never overlaps body text. If a top or bottom margin band is narrower than `12pt` (~`4.2mm`), furniture for that band is safely omitted rather than colliding with body content. Use at least `8mm`–`12.7mm` margins for clean header/footer display.
+
+### 12. `Warning: page count N exceeds target T. Full content rendered.`
+This is an informational, **non-blocking** warning (exit code remains `0`). All content is rendered completely with zero silent truncation. To fit within your target, adjust `--spacing compact`, `--font-size`, `--margins`, `--exclude`, or switch to `--template compact`.
+
+### 13. `template '<name>' requires optional PDF backend 'weasyprint', which is not enabled/installed in this build`
+Core `mdcv2pdf` renders offline PDFs using `PyMuPDF` (`pdf_backend: pymupdf`) with zero OS libraries. Templates declaring `pdf_backend: weasyprint` require the optional WeasyPrint fallback backend scheduled for Stage 3 (MVP 3); meanwhile `--check` and `--html-only` remain available.
 
 ---
 
@@ -58,23 +70,27 @@ pytest -v
 
 # Run a targeted test module
 pytest tests/test_parser.py -v
+pytest tests/test_pdf_renderer.py -v
 ```
 
-### Inspecting Rendered HTML Locally
+### Inspecting Rendered HTML & PDF Locally
 
-1. Generate standalone HTML with `--html-only`:
+1. Generate both intermediate `.html` and `.pdf`:
    ```bash
-   cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml --html-only --out out/preview.html
+   cv2pdf examples/alex-morgan-cv.md --config examples/variant.yaml --out out/preview.pdf
    ```
-2. Open `out/preview.html` in any web browser and use **Print Preview** to inspect page size, margins, `@page` footer/header margin boxes, typography, and non-hyphenated line wrapping.
-3. Verify determinism by running the exact same `--html-only` command twice and comparing SHA-256 hashes (`sha256sum`) — outputs are guaranteed byte-identical.
+2. Inspect `out/preview.html` in a web browser and `out/preview.pdf` in any PDF viewer.
+3. Verify extracted PDF text and page count offline with PyMuPDF:
+   ```bash
+   python3 -c "import pymupdf; d = pymupdf.open('out/preview.pdf'); print(d.page_count, 'pages'); print(d[0].get_text())"
+   ```
+4. Verify byte-identical determinism by running the exact same command twice and comparing SHA-256 hashes (`sha256sum`) — both `.html` and `.pdf` outputs are guaranteed byte-identical across runs.
 
 ---
 
-## Current MVP Limitations (MVP 1 — Stage 1: HTML First)
+## Current MVP Limitations (MVP 2 — Stage 2: PyMuPDF Offline PDF Rendering)
 
-MVP 1 implements **Stage 1 (HTML First)** of the progressive rendering plan:
+MVP 2 completes **Stage 2 (PyMuPDF Offline PDF)** of the progressive rendering plan (Stage 1 HTML First and Stage 2 PyMuPDF PDF are fully operational):
 
-- **PDF Generation (Stage 2 / MVP 2):** Running `cv2pdf input.md` without `--html-only` or `--check` validates the document first (exit `2` if invalid) and then exits with code `3` explaining that offline PyMuPDF (`fitz.Story`) PDF rendering and page-count warnings are scheduled for MVP 2.
-- **Optional Fallback Backend & Batch CLI (Stage 3 / MVP 3):** Template-declared optional WeasyPrint fallback rendering and CLI multi-file batch mode (`--out-dir`) are scheduled for MVP 3.
+- **Optional Fallback Backend & Batch CLI (Stage 3 / MVP 3):** Optional WeasyPrint fallback rendering (`pdf_backend: weasyprint`) and CLI multi-file batch mode (`--out-dir`) are scheduled for MVP 3.
 - **Interactive TUI & Distribution Packaging (Stage 4 / MVP 4):** Passing `--tui` exits with code `2` explaining that the interactive Textual TUI, multi-file batch queue, and cross-platform `dist/` packages are scheduled for MVP 4.

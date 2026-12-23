@@ -1,5 +1,53 @@
 # Release Notes — `mdcv2pdf` (`cv2pdf`)
 
+## v0.2.2 — Standalone Cross-Machine Installable Release
+
+**Release Date:** 2026-12-23  
+**Tag:** `v0.2.2`  
+**Verification:** 266 automated `pytest` tests passing + isolated standalone wheel install test outside repository (zero failures)
+
+### Highlights & Packaging Improvements
+- **Self-Contained Wheel & Sdist (`setup.py`, `MANIFEST.in`):**
+  - Built-in HTML templates (`templates/*/template.html` and `defaults.yaml`) are now bundled directly inside `mdcv2pdf-0.2.2-py3-none-any.whl` (`mdcv2pdf/templates/`) and `mdcv2pdf-0.2.2.tar.gz`, enabling one-command installation on any Linux, macOS, or Windows machine without cloning the repository.
+- **Zero-Config Cross-Platform Installers & Launchers:**
+  - Added `install.sh` (Linux/macOS `.venv` installer + `~/.local/bin/cv2pdf` symlink), `launch.sh` (Linux/macOS auto-venv launcher), `launch.bat` & `launch.ps1` (Windows auto-venv launchers), and reproducible `scripts/package_dist.py`.
+- **100% Bulletproof PDF `/ID` Determinism (`src/mdcv2pdf/pdf_renderer.py`):**
+  - Replaced hex-only `/ID` regex matching with a PDF-spec trailer `/ID` scanner handling both `<hex>` and parenthesized `(...)` literal string encodings (eliminating rare byte-level variance when MuPDF encodes random IDs as PDF literal strings).
+- **Release Tooling & Docs (`scripts/upload_github_release.py`, `README.md`):**
+  - Added IPv4-first socket resolution fallback for GitHub API release uploads and updated `README.md` with cross-machine installation options (`pipx`, `pip`, and portable ZIP).
+
+### Installing on Another Machine
+
+#### Option 1 — One-Line Global CLI via `pipx` (Recommended)
+```bash
+pipx install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+# Or directly from GitHub tag:
+pipx install git+https://github.com/wereboss/mdcv2pdf.git@v0.2.2
+```
+
+#### Option 2 — Standard Python Virtual Environment (`pip`)
+```bash
+python3 -m venv ~/.venvs/mdcv2pdf
+source ~/.venvs/mdcv2pdf/bin/activate   # fish: source ~/.venvs/mdcv2pdf/bin/activate.fish
+pip install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+cv2pdf --version
+cv2pdf --list-templates
+```
+
+#### Option 3 — Portable ZIP Archive (`mdcv2pdf-0.2.2-portable.zip`)
+- **Linux / macOS:** Unzip and run `./install.sh` (installs `.venv` and links `~/.local/bin/cv2pdf`), or run `./launch.sh --list-templates`.
+- **Windows:** Unzip and run `.\launch.ps1 --list-templates` (PowerShell) or `launch.bat --list-templates` (Command Prompt).
+
+### Release Assets & SHA-256 Checksums (`v0.2.2`)
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `mdcv2pdf-0.2.2-portable.zip` | 65,428 | `590328ad7a988d80546b553d0580647a01c76137c4f8222a8ca97ea008a5a3ea` |
+| `mdcv2pdf-0.2.2-py3-none-any.whl` | 49,092 | `79b0a9c609db4940b498d40d6ad46d996cf19f91ae61793329d20cba03a1e3ed` |
+| `mdcv2pdf-0.2.2.tar.gz` | 54,021 | `c96fb4acc3bf5164b0d10b7c2162e7a4a4868ae2c8bd7e043ec9f8e0f77892c3` |
+
+---
+
 ## v0.2.1 — MVP 2.1 (Stage 2 Polish: Entry-Boundary Pagination, Header Inline Markdown & Single-Line Entry Headings)
 
 **Release Date:** 2026-12-13  

@@ -1,6 +1,6 @@
 """mdcv2pdf — Offline Markdown CV & Cover Letter to PDF converter (Stage 2: PyMuPDF PDF)."""
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 from mdcv2pdf.errors import MdCv2PdfError, RenderError, ValidationError
 from mdcv2pdf.models import (

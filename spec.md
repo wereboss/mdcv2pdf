@@ -2,7 +2,7 @@
 
 - **Target Release:** `v0.3.0`
 - **Previous Baseline:** `v0.2.1` (266 passing automated tests)
-- **Authoritative Directive:** [`md-cv-to-pdf-requirement-directive.md`](file:///workspace/md-cv-to-pdf-requirement-directive.md) (Section 10.1 CLI Batch Parity, Section 10.3 Stage 3, Section 11.2 Margin-Box Fallback)
+- **Authoritative Directive:** [`md-cv-to-pdf-requirement-directive.md`](md-cv-to-pdf-requirement-directive.md) (Section 10.1 CLI Batch Parity, Section 10.3 Stage 3, Section 11.2 Margin-Box Fallback)
 - **Delivery Stage:** Stage 3 of 4 (Section 10.3 Progressive Rendering Approach — Optional Fallback Backend & CLI Batch)
 
 ---
@@ -112,7 +112,7 @@ Rules:
 - Reject any scheme not in `{"file", "data"}` (including `http`, `https`, `ftp`, empty scheme / protocol-relative `//host`, etc.) by raising `RenderError(f"offline mode blocks remote URL fetch: {url}")`.
 - For `file://` URIs:
   - Reject any non-local hostname (anything other than `""` or `"localhost"`) with `RenderError(f"offline mode blocks remote URL fetch: {url}")`.
-  - Unquote `parsed.path` safely (handling POSIX paths and Windows `/C:/...` paths), guard against embedded newlines/NULs and excessive path lengths (`len >= 4096`), and wrap filesystem access in `try/except (OSError, ValueError)` per `lessons_learned.md`.
+  - Unquote `parsed.path` safely (handling POSIX paths and Windows `/C:/...` paths), guard against embedded newlines/NULs and excessive path lengths (`len >= 4096`), and wrap filesystem access in `try/except (OSError, ValueError)`.
   - Verify the local file exists and is a regular file (otherwise raise `RenderError(f"offline local asset not found: {url}")`), read raw bytes locally, infer MIME type via `mimetypes.guess_type(str(local_path))[0] or "application/octet-stream"`, and return `{"string": file_bytes, "mime_type": mime_type}`.
 - For `data:` URIs:
   - Parse RFC 2397 `data:[<mediatype>][;base64],<payload>` locally (splitting on the first `,`; raising `RenderError` if `,` is missing or base64 decoding fails).

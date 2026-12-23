@@ -24,7 +24,37 @@ Offline Markdown CV and cover letter converter that transforms pure, structured 
 
 ## Installation & Setup
 
-Requires **Python 3.10+**.
+Requires **Python 3.10+**. All dependencies (`Jinja2`, `MarkupSafe`, `PyYAML`, `PyMuPDF`) are pure Python or self-contained binary wheels—**zero OS/apt libraries** required.
+
+### Option 1 — Install on Another Machine (Recommended: Release Wheel or `pipx`)
+
+The release wheel (`mdcv2pdf-0.2.2-py3-none-any.whl`) bundles all built-in templates inside the package, so `cv2pdf` works from any folder on Linux, macOS, or Windows:
+
+```bash
+# Isolated global CLI via pipx (recommended on Linux/macOS/Windows)
+pipx install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+
+# Or install directly from GitHub tag via pipx / pip
+pipx install git+https://github.com/wereboss/mdcv2pdf.git@v0.2.2
+
+# Or into a standard virtual environment
+python3 -m venv ~/.venvs/mdcv2pdf
+source ~/.venvs/mdcv2pdf/bin/activate   # fish: source ~/.venvs/mdcv2pdf/bin/activate.fish
+pip install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+
+# Verify installation from any directory
+cv2pdf --version
+cv2pdf --list-templates
+```
+
+### Option 2 — Portable ZIP Bundle (Zero-Config Installers)
+
+Download and unzip `mdcv2pdf-0.2.2-portable.zip` from the GitHub Releases page, then:
+
+- **Linux / macOS:** Run `./install.sh` (provisions `.venv` and symlinks `~/.local/bin/cv2pdf`), or run `./launch.sh --list-templates` directly.
+- **Windows:** Run `.\launch.ps1 --list-templates` (PowerShell) or `launch.bat --list-templates` (Command Prompt).
+
+### Option 3 — Local Development / Editable Install
 
 ```bash
 # 1. Create and activate a virtual environment (recommended)

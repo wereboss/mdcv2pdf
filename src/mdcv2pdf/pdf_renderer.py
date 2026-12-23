@@ -718,34 +718,84 @@ def compute_page_geometry(
     return mediabox, content_rect, (top_pt, right_pt, bottom_pt, left_pt)
 
 
-def _normalize_pdf_ids(pdf_bytes: bytes) -> bytes:
-    """Deterministically normalize PDF trailer `/ID [<hex1> <hex2>]` in place.
+def _scan_pdf_id_span(pdf_bytes: bytes) -> Optional[tuple[int, int]]:
+    """Locate the byte span `(start, end)` of the `/ID [...]` array inside the PDF trailer.
 
-    Preserves exact byte lengths of every hex token so all xref byte offsets stay 100% valid.
+    Handles both hex strings (`<...>`) and PDF literal strings (`(...)` with escaped
+    characters and nested balanced parentheses), since MuPDF randomly selects either
+    encoding per 16-byte ID depending on printable ASCII density.
     """
-    if not _PDF_ID_RE.search(pdf_bytes):
+    trailer_pos = pdf_bytes.rfind(b"trailer")
+    search_from = trailer_pos if trailer_pos != -1 else 0
+    id_pos = pdf_bytes.find(b"/ID", search_from)
+    if id_pos == -1:
+        return None
+
+    n = len(pdf_bytes)
+    i = id_pos + 3
+    while i < n and pdf_bytes[i] in b" \t\r\n":
+        i += 1
+    if i >= n or pdf_bytes[i : i + 1] != b"[":
+        return None
+    array_start = i
+    i += 1
+
+    items_parsed = 0
+    while i < n and items_parsed < 2:
+        while i < n and pdf_bytes[i] in b" \t\r\n":
+            i += 1
+        if i >= n:
+            return None
+        ch = pdf_bytes[i : i + 1]
+        if ch == b"<":
+            end_hex = pdf_bytes.find(b">", i + 1)
+            if end_hex == -1:
+                return None
+            i = end_hex + 1
+            items_parsed += 1
+        elif ch == b"(":
+            depth = 1
+            i += 1
+            while i < n and depth > 0:
+                c = pdf_bytes[i : i + 1]
+                if c == b"\\":
+                    i += 2
+                    continue
+                if c == b"(":
+                    depth += 1
+                elif c == b")":
+                    depth -= 1
+                i += 1
+            if depth != 0:
+                return None
+            items_parsed += 1
+        else:
+            return None
+
+    while i < n and pdf_bytes[i] in b" \t\r\n":
+        i += 1
+    if i >= n or pdf_bytes[i : i + 1] != b"]":
+        return None
+    return array_start, i + 1
+
+
+def _normalize_pdf_ids(pdf_bytes: bytes) -> bytes:
+    """Deterministically normalize PDF trailer `/ID [<id1><id2>]` to fixed 32-char uppercase hex.
+
+    Because the PDF trailer follows the `xref` table, replacing the `/ID [...]` array inside
+    the trailer preserves all xref byte offsets while eliminating MuPDF's random hex-vs-literal
+    `/ID` encoding variance.
+    """
+    span = _scan_pdf_id_span(pdf_bytes)
+    if span is None:
         return pdf_bytes
 
-    def _zero_ids(match: re.Match[bytes]) -> bytes:
-        return (
-            match.group(1)
-            + (b"0" * len(match.group(2)))
-            + match.group(3)
-            + (b"0" * len(match.group(4)))
-            + match.group(5)
-        )
-
-    scrubbed = _PDF_ID_RE.sub(_zero_ids, pdf_bytes)
-    digest_hex = hashlib.sha256(scrubbed).hexdigest().upper().encode("ascii")
-
-    def _replace_deterministic(match: re.Match[bytes]) -> bytes:
-        len1 = len(match.group(2))
-        len2 = len(match.group(4))
-        id1 = (digest_hex * ((len1 // len(digest_hex)) + 1))[:len1]
-        id2 = (digest_hex * ((len2 // len(digest_hex)) + 1))[:len2]
-        return match.group(1) + id1 + match.group(3) + id2 + match.group(5)
-
-    return _PDF_ID_RE.sub(_replace_deterministic, pdf_bytes)
+    start, end = span
+    placeholder = b"[<" + (b"0" * 32) + b"><" + (b"0" * 32) + b">]"
+    scrubbed = pdf_bytes[:start] + placeholder + pdf_bytes[end:]
+    digest = hashlib.sha256(scrubbed).hexdigest().upper()[:32].encode("ascii")
+    deterministic_id = b"[<" + digest + b"><" + digest + b">]"
+    return pdf_bytes[:start] + deterministic_id + pdf_bytes[end:]
 
 
 def _resolve_furniture_font(config: ResolvedConfig) -> pymupdf.Font:

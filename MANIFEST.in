@@ -1,0 +1,15 @@
+include README.md
+include FAQ.md
+include RELEASE_NOTES.md
+include requirements.txt
+include install.sh
+include launch.sh
+include launch.bat
+include launch.ps1
+recursive-include templates *.html *.yaml
+recursive-include examples *.md *.yaml
+prune dist
+prune tests
+prune out
+prune global_agents
+prune .gemini

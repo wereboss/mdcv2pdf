@@ -99,10 +99,10 @@ class TestCliEndToEnd:
             assert "Alex Morgan" in text
             assert "Data Engineering Lead" in text
 
-    def test_version_reports_0_2_1(self, tmp_path: Path) -> None:
+    def test_version_reports_0_2_2(self, tmp_path: Path) -> None:
         res = run_cli_subprocess(["--version"], cwd=tmp_path)
         assert res.returncode == 0
-        assert "cv2pdf 0.2.1" in res.stdout
+        assert "cv2pdf 0.2.2" in res.stdout
 
     def test_default_pdf_invocation_still_exits_2_on_malformed_input(self, tmp_path: Path) -> None:
         bad = tmp_path / "broken.md"

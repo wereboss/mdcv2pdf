@@ -11,6 +11,7 @@ import argparse
 import json
 import mimetypes
 import os
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -19,6 +20,23 @@ from pathlib import Path
 from typing import Any, Optional
 
 API_BASE = "https://api.github.com"
+
+# Prefer IPv4 resolution when IPv6 routes are unavailable inside rootless containers.
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    if family == 0:
+        try:
+            res = _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+            if res:
+                return res
+        except socket.gaierror:
+            pass
+    return _orig_getaddrinfo(host, port, family, type, proto, flags)
+
+
+socket.getaddrinfo = _ipv4_first_getaddrinfo
 
 
 def _api_request(

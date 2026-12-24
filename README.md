@@ -14,11 +14,11 @@ Offline Markdown CV and cover letter converter that transforms pure, structured 
   - Automatic hyphenation is disabled in every stylesheet (`hyphens: none; -webkit-hyphens: none; -moz-hyphens: none;`).
   - Templates never inject literal dashes, pipes, or decorative text punctuation between author fields in HTML `<body>`; visual separation relies purely on CSS layout, spacing, typography, and borders.
 - **Deterministic Output:** Identical inputs produce byte-identical HTML and byte-identical PDFs (pinned metadata timestamps, stripped XMP metadata, and deterministic trailer `/ID` normalization) with identical page counts and extracted text.
-- **Progressive Delivery (Current Baseline: MVP 2.1 / `v0.2.1` — Stage 2: PyMuPDF Offline PDF Rendering & Pagination Polish):**
+- **Progressive Delivery (Current Baseline: MVP 3 / `v0.3.0` — Stage 3: Quick Batch Handling — Wildcards, Folders & Folder Output Routing):**
   - **Stage 1 (MVP 1, completed):** Full Markdown parser, strict `file:line` validator, 5-layer configuration cascade, section filtering & reordering, print furniture `@page` CSS margin boxes, Jinja2 HTML rendering, template collection, and `cv2pdf` CLI (`--check`, `--html-only`, `--list-templates`).
-  - **Stage 2 (MVP 2 / MVP 2.1, current):** Offline PyMuPDF (`pymupdf.Story`) deterministic PDF rendering, co-emitted intermediate `.html` + `.pdf`, PDF margin-box print furniture, deterministic entry-boundary pagination (zero split entries, zero orphan section headings, bullet-boundary splits for oversized >1-page entries), inline Markdown in headlines & contact lines, single-line entry headings with dates, exact page-count reporting, non-blocking `page_count_target` warnings, and pluggable `pdf_backend` config hook.
-  - **Stage 3 (Planned):** Optional WeasyPrint fallback backend (declared per template via `pdf_backend: weasyprint`) and CLI multi-file batch mode (`--out-dir`).
-  - **Stage 4 (Planned):** Interactive Textual TUI (`cv2pdf --tui`) with batch queue and cross-platform packaging.
+  - **Stage 2 (MVP 2 / MVP 2.1 / MVP 2.2, completed):** Offline PyMuPDF (`pymupdf.Story`) deterministic PDF rendering, co-emitted intermediate `.html` + `.pdf`, PDF margin-box print furniture, deterministic entry-boundary pagination (zero split entries, zero orphan section headings, bullet-boundary splits for oversized >1-page entries), inline Markdown in headlines & contact lines, single-line entry headings with dates, exact page-count reporting, non-blocking `page_count_target` warnings, bulletproof trailer `/ID` determinism, standalone template-bundled wheel & cross-platform portable packages, and pluggable `pdf_backend` config hook.
+  - **Stage 3 (MVP 3, current):** Quick Batch Handling via `cv2pdf` CLI and shared `pipeline.py` batch engine (`resolve_input_paths`, `run_batch`) supporting multiple files, quoted/shell-expanded wildcards (`*.md`, `**/*.md`), directories, intuitive folder output routing (`--out <folder>`, `--out-dir <folder>`, source-folder default), continue-on-error isolation, duplicate output-path collision protection, and aggregate exit codes. Optional WeasyPrint fallback backend remains deferred unless a future template requires CSS3 beyond PyMuPDF.
+  - **Stage 4 (Planned):** Interactive Textual TUI (`cv2pdf --tui`) with batch queue powered by the shared `pipeline.py` batch engine.
 
 ---
 
@@ -28,19 +28,19 @@ Requires **Python 3.10+**. All dependencies (`Jinja2`, `MarkupSafe`, `PyYAML`, `
 
 ### Option 1 — Install on Another Machine (Recommended: Release Wheel or `pipx`)
 
-The release wheel (`mdcv2pdf-0.2.2-py3-none-any.whl`) bundles all built-in templates inside the package, so `cv2pdf` works from any folder on Linux, macOS, or Windows:
+The release wheel (`mdcv2pdf-0.3.0-py3-none-any.whl`) bundles all built-in templates inside the package, so `cv2pdf` works from any folder on Linux, macOS, or Windows:
 
 ```bash
 # Isolated global CLI via pipx (recommended on Linux/macOS/Windows)
-pipx install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+pipx install https://github.com/wereboss/mdcv2pdf/releases/download/v0.3.0/mdcv2pdf-0.3.0-py3-none-any.whl
 
 # Or install directly from GitHub tag via pipx / pip
-pipx install git+https://github.com/wereboss/mdcv2pdf.git@v0.2.2
+pipx install git+https://github.com/wereboss/mdcv2pdf.git@v0.3.0
 
 # Or into a standard virtual environment
 python3 -m venv ~/.venvs/mdcv2pdf
 source ~/.venvs/mdcv2pdf/bin/activate   # fish: source ~/.venvs/mdcv2pdf/bin/activate.fish
-pip install https://github.com/wereboss/mdcv2pdf/releases/download/v0.2.2/mdcv2pdf-0.2.2-py3-none-any.whl
+pip install https://github.com/wereboss/mdcv2pdf/releases/download/v0.3.0/mdcv2pdf-0.3.0-py3-none-any.whl
 
 # Verify installation from any directory
 cv2pdf --version
@@ -49,7 +49,7 @@ cv2pdf --list-templates
 
 ### Option 2 — Portable ZIP Bundle (Zero-Config Installers)
 
-Download and unzip `mdcv2pdf-0.2.2-portable.zip` from the GitHub Releases page, then:
+Download and unzip `mdcv2pdf-0.3.0-portable.zip` from the GitHub Releases page, then:
 
 - **Linux / macOS:** Run `./install.sh` (provisions `.venv` and symlinks `~/.local/bin/cv2pdf`), or run `./launch.sh --list-templates` directly.
 - **Windows:** Run `.\launch.ps1 --list-templates` (PowerShell) or `launch.bat --list-templates` (Command Prompt).
@@ -102,9 +102,9 @@ Markdown File (+ optional YAML frontmatter)
 | `validator.py` | Semantic & template-aware validation (e.g., letter `## Body` requirement, non-empty filtered section set). |
 | `renderer.py` | Jinja2 `Environment(autoescape=True)` renderer and CSS-escaped `@page` print furniture builder. |
 | `pdf_renderer.py` | Offline PyMuPDF (`pymupdf.Story`) PDF renderer with exact CSS-to-points page/margin geometry, in-memory deterministic entry-boundary pagination enforcement (without mutating intermediate `.html`), `Archive` font embedding, centred PDF margin-box print furniture, byte-identical determinism, and `pdf_backend` dispatch hook. |
-| `pipeline.py` | Shared orchestration (`check_document`, `render_document_html`, `render_document_pdf`) used by CLI and future TUI, ensuring atomic-safe writes (zero files written on any error). |
+| `pipeline.py` | Shared orchestration (`resolve_input_paths`, `check_document`, `render_document_html`, `render_document_pdf`, `run_batch`) used by CLI and future TUI, ensuring atomic-safe writes, continue-on-error batch isolation, and duplicate output-path collision protection. |
 | `errors.py` | Structured located errors: `ValidationError` (exit `2`) and `RenderError` (exit `3`). |
-| `cli.py` | `argparse` CLI entry point (`cv2pdf`). |
+| `cli.py` | `argparse` CLI entry point (`cv2pdf`) supporting single-file and quick batch (files, wildcards, directories) conversion with `--out` / `--out-dir` routing. |
 
 ---
 
@@ -318,6 +318,39 @@ cv2pdf examples/alex-morgan-hybrid-cv.md --html-only \
   --out out/alex-morgan-custom.html
 ```
 
+### Batch Conversion (Folders, Wildcards & Output Folder Routing)
+
+`cv2pdf` accepts single files, multiple explicit files, shell-expanded or quoted wildcard patterns (`*.md`, `**/*.md`), entire folders, or mixed combinations:
+
+```bash
+# Convert every non-hidden .md file in a folder (writes .html + .pdf alongside each .md in applications/)
+cv2pdf applications/
+
+# Quoted single-level and recursive wildcards (or shell-expanded wildcards)
+cv2pdf "applications/*.md"
+cv2pdf "docs/**/*.md"
+cv2pdf applications/*.md
+
+# Route all batch outputs into one destination folder (created automatically if missing)
+cv2pdf applications/ --out exported/
+cv2pdf applications/ --out exported
+cv2pdf applications/ --out-dir exported
+
+# Route even a single file into a folder
+cv2pdf examples/alex-morgan-cv.md --out exported/
+cv2pdf examples/alex-morgan-cv.md --out-dir exported
+
+# Batch validation (--check) and HTML-only batch preview (--html-only)
+cv2pdf applications/ --check
+cv2pdf applications/ --html-only --out exported/
+```
+
+**Batch Routing, Safety & Shared `--config` Rules:**
+- **Default source-folder routing:** In batch mode (directories, wildcards, or 2+ files) with no `--out` / `--out-dir`, each document writes `<input.parent>/<input.stem>.{html,pdf}` into its own source folder—overriding any single-file `output:` key in frontmatter or a shared `--config` so documents never collide.
+- **Folder-only `--out` in batch mode:** Passing an explicit file path such as `--out combined.pdf` in batch mode fails immediately with exit code `2` and zero files written; `--out` and `--out-dir` are mutually exclusive.
+- **Continue-on-error & collision protection:** Each document runs in isolation—one invalid Markdown file never aborts valid siblings. If two batch inputs resolve to the same output path (e.g. `dir1/cv.md` and `dir2/cv.md` into `--out exported/`), the first file succeeds untouched and the colliding file fails cleanly with exit code `2`.
+- **Tip — Mixing CVs and Cover Letters with a Shared `--config`:** Because `--config` overrides document YAML frontmatter in the 5-layer cascade, omit `template:` from a shared `--config` file when batch-converting mixed document types (for example, CVs declaring `template: modern` alongside cover letters declaring `template: letter`). Each document then keeps its own frontmatter `template:` while sharing typography, margins, accent colour, and print furniture.
+
 ### Changing Fonts via CLI
 
 Override the template's default typeface for any run using `--font` (takes highest precedence over template defaults, frontmatter, and `--config`):
@@ -351,6 +384,6 @@ fc-list : family | sort -u
 
 | Exit Code | Meaning |
 | --- | --- |
-| `0` | Success (`--check` valid, `--html-only` wrote HTML, PDF + HTML written including non-blocking page-target warnings, or `--list-templates`). |
-| `2` | Validation or input error (malformed Markdown, invalid config, degenerate margins exceeding page size, missing input/config/template/font, `--tui` unavailable in Stage 2). Prints plain-language `file:line: message` to `stderr`; **zero files written**. |
-| `3` | Rendering error (template error, PDF engine failure, unavailable optional `pdf_backend`, or output write error). Prints diagnostic to `stderr`; **zero partial files written**. |
+| `0` | Success (`--check` valid, `--html-only` wrote HTML, PDF + HTML written including non-blocking page-target or pagination warnings, batch run with 0 failures, or `--list-templates`). |
+| `2` | Validation or input error (malformed Markdown, invalid config, degenerate margins exceeding page size, empty directory or unmatched glob, invalid `--out`/`--out-dir` combination, batch output-path collision, missing input/config/template/font, `--tui` unavailable in MVP 3). Prints plain-language `file:line: message` to `stderr`; **zero files written** for failing inputs (in batch mode, valid siblings still render). |
+| `3` | Rendering error (template error, PDF engine failure, unavailable optional `pdf_backend`, or output write error). Prints diagnostic to `stderr`; **zero partial files written** for failing inputs. In batch runs containing both exit-`2` and exit-`3` failures, aggregate exit code `3` takes precedence. |

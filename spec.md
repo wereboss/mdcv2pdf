@@ -1,176 +1,210 @@
-# Specification: `mdcv2pdf` (`cv2pdf`) — MVP 3 (Stage 3: Optional WeasyPrint Fallback Backend & CLI Batch Conversion)
+# Specification: `mdcv2pdf` (`cv2pdf`) — MVP 3 (Quick Batch Handling: Wildcards, Folders & Folder Output Routing)
 
 - **Target Release:** `v0.3.0`
-- **Previous Baseline:** `v0.2.1` (266 passing automated tests)
-- **Authoritative Directive:** [`md-cv-to-pdf-requirement-directive.md`](md-cv-to-pdf-requirement-directive.md) (Section 10.1 CLI Batch Parity, Section 10.3 Stage 3, Section 11.2 Margin-Box Fallback)
-- **Delivery Stage:** Stage 3 of 4 (Section 10.3 Progressive Rendering Approach — Optional Fallback Backend & CLI Batch)
+- **Previous Baseline:** `v0.2.2` (266 passing automated tests)
+- **Authoritative Directive:** [`md-cv-to-pdf-requirement-directive.md`](md-cv-to-pdf-requirement-directive.md) (Section 10.1 CLI Batch Parity & Progressive Stage 3 Batch Delivery)
+- **Delivery Stage:** Stage 3 — Quick Batch Handling (Wildcards, Folders & Folder Output Routing)
 
 ---
 
-## 1. Current Baseline (`v0.1.0` + `v0.2.0` + `v0.2.1`)
+## 1. Current Baseline (`v0.1.0` + `v0.2.0` + `v0.2.1` + `v0.2.2`)
 
-**MVP 1 (`v0.1.0` — Stage 1: HTML First)**, **MVP 2 (`v0.2.0` — Stage 2: PyMuPDF Offline PDF Rendering)**, and **MVP 2.1 (`v0.2.1` — Pagination, Header Inline Markdown & Single-Line Entry Heading Polish)** are tagged, pushed, and published on `wereboss/mdcv2pdf` with **266 passing automated tests** (`pytest`: 266 passed, 0 failed across `tests/test_parser.py`, `tests/test_config.py`, `tests/test_renderer.py`, `tests/test_pdf_renderer.py`, `tests/test_scenarios_e2e.py`, `tests/test_cli.py`, `tests/test_genericity_and_docs.py`, and `tests/test_feedback_fixes_v021.py`).
+**MVP 1 (`v0.1.0` — HTML First)**, **MVP 2 (`v0.2.0` — PyMuPDF Offline PDF Rendering)**, **MVP 2.1 (`v0.2.1` — Pagination, Header Inline Markdown & Single-Line Entry Heading Polish)**, and **MVP 2.2 (`v0.2.2` — Standalone Packaging, Cross-Platform Launchers & Bulletproof PDF `/ID` Determinism)** are tagged, pushed, and published on the public repository `wereboss/mdcv2pdf` with **266 passing automated tests** (`pytest`: 266 passed, 0 failed across `tests/test_parser.py`, `tests/test_config.py`, `tests/test_renderer.py`, `tests/test_pdf_renderer.py`, `tests/test_scenarios_e2e.py`, `tests/test_cli.py`, `tests/test_genericity_and_docs.py`, and `tests/test_feedback_fixes_v021.py`).
 
-### Established & Verified Capabilities in `v0.2.1`
+### Established & Verified Capabilities in `v0.2.2` (MUST Remain 100% Intact)
 - **Stage 1 (`v0.1.0`) Core:**
-  - Immutable typed dataclass models (`src/mdcv2pdf/models.py`), single-pass inline Markdown renderer/validator (`src/mdcv2pdf/inline.py`), YAML frontmatter + Hybrid Form 1/Form 2 Markdown parser (`src/mdcv2pdf/parser.py`), strict `file:line` validator (`src/mdcv2pdf/validator.py`, `src/mdcv2pdf/errors.py`), two-phase 5-layer configuration cascade (`src/mdcv2pdf/config.py`), zero-code template discovery (`src/mdcv2pdf/templates.py`), Jinja2 HTML renderer + `@page` CSS margin-box print furniture (`src/mdcv2pdf/renderer.py`), and 5 templates (`classic`, `modern`, `compact`, `letter`, `srinath`).
+  - Immutable typed dataclass models (`src/mdcv2pdf/models.py`), single-pass inline Markdown renderer/validator (`src/mdcv2pdf/inline.py`), YAML frontmatter + Hybrid Form 1/Form 2 Markdown parser (`src/mdcv2pdf/parser.py`), strict `file:line` validator (`src/mdcv2pdf/validator.py`, `src/mdcv2pdf/errors.py`), two-phase 5-layer configuration cascade (`src/mdcv2pdf/config.py`), zero-code template discovery (`src/mdcv2pdf/templates.py`), Jinja2 HTML renderer + `@page` CSS margin-box print furniture (`src/mdcv2pdf/renderer.py`), and all 5 built-in templates (`classic`, `modern`, `compact`, `letter`, plus the 5th built-in single-column CV template).
 - **Stage 2 (`v0.2.0`) Core:**
-  - Pinned `PyMuPDF==1.28.2` (`pymupdf.Story`) offline deterministic PDF renderer (`src/mdcv2pdf/pdf_renderer.py`), `PdfBackend` protocol & `pdf_backend` config key (default `"pymupdf"`), exact CSS-to-PDF point geometry (`compute_page_geometry`), local `.ttf`/`.otf` font embedding via `pymupdf.Archive`, CSS 2.1 print-safe layouts across all 5 templates, upright `page.wrap_contents()` PDF margin-box print furniture (`_draw_margin_furniture`), byte-identical deterministic PDF output (`creationDate`/`modDate`/XMP/`/ID` normalized), intermediate `.html` + `.pdf` atomic writes, exact page-count reporting, non-blocking `page_count_target` warnings, and end-to-end verification of Scenarios 1–10.
-- **Stage 2 Polish (`v0.2.1`) Contracts (MUST remain 100% intact in MVP 3):**
-  - **Entry Grouping & CSS Paged Media Rules:** `EntryGroup`, `GroupedSectionBlock`, and `Section.grouped_blocks` in `src/mdcv2pdf/models.py` pair each `Entry` with its immediately following non-`Entry` child blocks in exact document order; all 5 templates wrap entries in `<div class="entry-group">` and declare CSS Paged Media break rules (`break-inside: avoid` on `.entry-group` and `li`; `break-after: avoid` on `h2` and `.entry-heading`).
-  - **Zero-Drift PyMuPDF `Story` Pagination Enforcer:** `_PaginationInstrumentor` / `_enforce_pagination` in `src/mdcv2pdf/pdf_renderer.py` instruments an in-memory HTML copy with `id` attributes only (ZERO sentinel DOM elements → 0.00 pt vertical drift between measurement and final render), keeps one-page entries intact, prevents orphaned `<h2>` and `.entry-heading`, breaks oversized (>1-page) entries strictly between `<li>` bullets without repeating headings, never mutates on-disk intermediate `.html`, and surfaces any pass-limit warnings through `PdfOutput.warnings: tuple[str, ...]` and `PdfRenderResult.pagination_warnings: tuple[str, ...]` (emitted to `stderr` by `cli.py`).
-  - **Header Inline Markdown:** `Header.headline_html` and `Header.contact_line_htmls` (mirrored on `Document.headline_html` / `Document.contact_line_htmls`, with safe HTML-escaping fallback in `Header.__post_init__`) render and validate inline Markdown (`*italic*`, `**bold**`, `***bold italic***`, `` `code` ``, `[label](url)`) across all 5 templates with exact 1-indexed `file:line` validation errors on malformed syntax or unsafe link schemes.
-  - **Single-Line Entry Headings with Dates:** All CV templates render entry heading and dates on one aligned top line with zero horizontal overlap and zero template-injected punctuation (`srinath` inline `<p class="entry-heading">`; `classic`, `modern`, `compact` CSS 2.1 two-column `<table class="entry-heading">`).
-- **Living Documentation Contracts (MUST be preserved intact alongside new MVP 3 content):**
-  - `README.md`: all MVP 1, MVP 2, and MVP 2.1 sections — including `Changing Fonts via CLI`, `Print Furniture (@page CSS & PDF Margin Boxes) & Entry-Boundary Pagination`, `Architecture Overview`, `Templates Collection & Adding Custom Templates`, `CLI Usage & Worked Examples`, and `Exit Codes`.
-  - `FAQ.md`: all MVP 1, MVP 2, and MVP 2.1 troubleshooting entries (Q1–Q15, including entry-boundary pagination and header inline Markdown), `Testing Procedures`, and `Current MVP Limitations`.
-  - Strict genericity & hygiene contracts locked by `tests/test_genericity_and_docs.py`.
+  - Pinned `PyMuPDF==1.28.2` (`pymupdf.Story`) offline deterministic PDF renderer (`src/mdcv2pdf/pdf_renderer.py`), `PdfBackend` protocol & `pdf_backend` config key (default `"pymupdf"`, clean exit-3 `RenderError` when `"weasyprint"` is configured), exact CSS-to-PDF point geometry (`compute_page_geometry`), local `.ttf`/`.otf` font embedding via `pymupdf.Archive`, CSS 2.1 print-safe layouts across all 5 templates, upright `page.wrap_contents()` PDF margin-box print furniture (`_draw_margin_furniture`), intermediate `.html` + `.pdf` atomic writes, exact page-count reporting, non-blocking `page_count_target` warnings, and end-to-end verification of Scenarios 1–10.
+- **Stage 2 Polish (`v0.2.1`) Contracts:**
+  - **Entry Grouping & CSS Paged Media Rules:** `EntryGroup`, `GroupedSectionBlock`, and `Section.grouped_blocks` in `src/mdcv2pdf/models.py` pair each `Entry` with its immediately following non-`Entry` child blocks in exact document order; all 5 templates wrap entries in `<div class="entry-group">` with CSS break rules.
+  - **Zero-Drift PyMuPDF `Story` Pagination Enforcer:** `_PaginationInstrumentor` / `_enforce_pagination` in `src/mdcv2pdf/pdf_renderer.py` instruments an in-memory HTML copy with `id` attributes only (zero injected sentinel DOM tags → 0.00 pt vertical drift between measurement and final render), keeps one-page entries intact, prevents orphaned `<h2>` and `.entry-heading`, breaks oversized (>1-page) entries strictly between `<li>` bullets without repeating headings, never mutates on-disk intermediate `.html`, and surfaces pass-limit warnings through `PdfOutput.warnings: tuple[str, ...]` and `PdfRenderResult.pagination_warnings: tuple[str, ...]`.
+  - **Header Inline Markdown & Single-Line Entry Headings:** `Header.headline_html` / `Header.contact_line_htmls` render and validate inline Markdown with exact 1-indexed `file:line` errors; all CV templates render entry headings and dates on one aligned top line with zero template-injected punctuation.
+- **Standalone Distribution & Determinism Hardening (`v0.2.2`) Contracts:**
+  - **Bulletproof Trailer `/ID` Normalization:** `_scan_pdf_id_span` and `_normalize_pdf_ids` in `src/mdcv2pdf/pdf_renderer.py` parse both `<hex>` and `(...)` PDF literal strings inside the trailer `/ID[...]` array so repeated runs are 100% byte-identical regardless of MuPDF's random encoding choice.
+  - **Standalone Wheel & Cross-Platform Packaging:** `BuildPyWithTemplates` in `setup.py` + `MANIFEST.in` bundle `templates/` directly inside the wheel (`mdcv2pdf-<version>-py3-none-any.whl`); `install.sh`, `launch.sh`, `launch.bat`, `launch.ps1`, and `scripts/package_dist.py` produce reproducible wheel, sdist, and portable ZIP bundles in `dist/`.
+- **Living Documentation Contracts:**
+  - `README.md`: all `v0.1.0`–`v0.2.2` sections — including cross-machine installation options (`pipx`, wheel, portable ZIP, editable dev install), `Architecture Overview`, `Markdown Convention`, `Configuration Schema`, `Print Furniture (@page CSS & PDF Margin Boxes) & Entry-Boundary Pagination`, `Templates Collection & Adding Custom Templates`, `CLI Usage & Worked Examples`, `Changing Fonts via CLI`, and `Exit Codes`.
+  - `FAQ.md`: all existing troubleshooting entries (Q1–Q15), `Testing Procedures`, and `Current MVP Limitations`.
+  - Strict genericity & hygiene rules enforced by `tests/test_genericity_and_docs.py`.
 
 ---
 
 ## 2. MVP 3 Scope & Objectives
 
-MVP 3 delivers **Stage 3** of the progressive rendering plan cleanly on top of `v0.2.1`:
-1. An **optional, zero-core-dependency WeasyPrint PDF backend** (`WeasyPrintBackend`) that templates or users can opt into via `pdf_backend: weasyprint` (`defaults.yaml`, frontmatter, `--config`, or `--pdf-backend`), strictly enforcing offline operation, preserving the exact `PdfOutput` contract (`pdf_bytes`, `page_count`, `backend`, `warnings`), and reporting explicit diagnostics when the optional package or its native system libraries are unavailable — never silently degrading.
-2. A **shared, reusable batch conversion engine** (`BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch`) in `src/mdcv2pdf/pipeline.py` exposed through **multi-file CLI batch mode** (`cv2pdf cv.md letter.md [--config variant.yaml] [--out-dir out/]`), establishing the exact shared pipeline backend that MVP 4's Textual TUI will invoke for 100% CLI-vs-TUI parity.
+MVP 3 delivers focused **Quick Batch Handling** on top of `v0.2.2`, allowing users to convert single files, multiple files, quoted or shell-expanded wildcards, or entire folders with intuitive output folder routing — backed by a clean, reusable batch engine in `src/mdcv2pdf/pipeline.py` ready for MVP 4's Textual TUI.
 
 ### In Scope for MVP 3
-1. Bump package version `0.2.1` → `0.3.0` (`pyproject.toml`, `setup.py`, `src/mdcv2pdf/__init__.py`) and export batch public symbols from `src/mdcv2pdf/__init__.py`.
-2. Keep `requirements.txt` and core `dependencies` 100% free of `weasyprint` and OS/system libraries; declare optional extra `weasyprint` in `pyproject.toml` (`[project.optional-dependencies]`) and `setup.py` (`extras_require`) only.
-3. Extract shared deterministic PDF normalization helper `normalize_pdf_bytes(...)` in `src/mdcv2pdf/pdf_renderer.py` used by both `PyMuPdfBackend` and `WeasyPrintBackend`, preserving `PyMuPdfBackend`'s exact `v0.2.1` zero-drift pagination enforcement and upright `page.wrap_contents()` margin-box furniture.
-4. Implement `offline_url_fetcher(...)` and `WeasyPrintBackend` in `src/mdcv2pdf/pdf_renderer.py`:
-   - Lazy dynamic import (`importlib.import_module("weasyprint")`, injectable via `module_loader` for clean unit testing without native `libpango`).
-   - Catches both `ImportError` and `OSError` (missing system Pango/HarfBuzz/GObject/Cairo shared libraries) and raises a clear `RenderError` (exit `3`, zero files written) preserving `"optional PDF backend 'weasyprint'"` plus actionable install/override guidance — never silently falling back to PyMuPDF.
-   - Strict offline-only `offline_url_fetcher` blocking all network schemes (`http://`, `https://`, `ftp://`, protocol-relative `//`) while permitting guarded local `file://` font/asset URIs and inline `data:` URIs.
-   - Renders full Stage 1 HTML natively (honouring CSS Paged Media `@page` margin boxes and CSS `break-inside: avoid` / `break-after: avoid` directly without running PyMuPDF's DOM pagination enforcer or PyMuPDF margin-box overlays) and passes raw bytes through `normalize_pdf_bytes(..., subset_fonts=False)` for deterministic metadata, trailer `/ID`, and verified page count.
-5. Add `--pdf-backend` CLI flag participating in the 5-layer cascade (`built-in < template defaults.yaml < frontmatter < config file < CLI --pdf-backend`), and surface non-default `pdf_backend` in `--list-templates` output.
-6. Implement shared batch engine (`BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch`) in `src/mdcv2pdf/pipeline.py` surfacing both `warning` (page target) and `pagination_warnings`, supporting shared or per-job configs/overrides, `--out-dir` output routing (overriding `config.output`), duplicate output-path collision detection (`ValidationError`, exit `2`), continue-on-error semantics, and aggregate exit codes (`0` / `2` / `3`).
-7. Upgrade `src/mdcv2pdf/cli.py` to accept 1 or more positional `INPUT` Markdown files (`nargs="*"`) and `--out-dir PATH` while keeping single-file behavior 100% backward-compatible with all existing `v0.2.1` tests.
-8. Update living `README.md` and `FAQ.md` (preserving all MVP 1, MVP 2, and MVP 2.1 sections and strict genericity checks) and add comprehensive Stage 3 automated `pytest` tests.
+1. **Flexible Batch Input Resolution (`ResolvedInputs`, `resolve_input_paths` in `src/mdcv2pdf/pipeline.py`):**
+   - Accept 1 or more positional `INPUT` arguments (`nargs="*"`), supporting single `.md` files, multiple explicit files (including shell-expanded globs), quoted/unexpanded glob patterns (`"applications/*.md"`, `"docs/**/*.md"`), directory paths (`applications/`, `dir1/ dir2/`), and mixed combinations (`applications/ extra.md`).
+   - Deterministic sorting, path deduplication preserving first-seen order, clear `ValidationError` diagnostics on empty directories or unmatched globs, and exact `is_batch_mode` tracking.
+2. **Intuitive Output Routing (`--out` and `--out-dir`):**
+   - Single explicit file preserves 100% of `v0.2.2` backward-compatible behavior while additionally supporting `--out <folder>/` (trailing separator or existing directory) and `--out-dir <folder>`.
+   - Batch mode defaults to writing each document into **its own source folder** (`<input.parent>/<input.stem>.{html,pdf}`), overriding any single-file `config.output` so batch documents never collide.
+   - Batch mode `--out <folder>` (existing dir, trailing separator, or non-`.pdf`/`.html`/`.htm` path) and `--out-dir <folder>` auto-create the destination folder and write `<folder>/<input.stem>.{html,pdf}` for every document, while rejecting explicit file paths like `--out combined.pdf` with a clear `ValidationError` (exit `2`, zero files written).
+3. **Shared Batch Engine (`BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch` in `src/mdcv2pdf/pipeline.py`):**
+   - Supports `mode` in `"check" | "html" | "pdf"`, per-job optional `config_path`, `cli_overrides`, `templates_dir`, `out_path`, `out_dir`, and `use_source_dir: bool` — designed directly for Stage 4 Textual TUI parity.
+   - Continue-on-error isolation, duplicate output-path collision protection, full `warning` + `pagination_warnings` surfacing, concise `Batch summary: ...` output, pre-validation of shared `--config` in batch CLI mode, and aggregate exit codes (`0` / `2` / `3`).
+4. **Version Bump & Packaging Continuity (`0.2.2` → `0.3.0`):**
+   - Bump `pyproject.toml`, `setup.py`, and `src/mdcv2pdf/__init__.py` to `0.3.0`; export batch & input-resolution symbols from `src/mdcv2pdf/__init__.py`.
+   - Preserve `requirements.txt` (zero new dependencies), `BuildPyWithTemplates`, `MANIFEST.in`, `install.sh`, `launch.sh`, `launch.bat`, `launch.ps1`, `scripts/package_dist.py`, and `_scan_pdf_id_span` 100% intact.
+5. **Living Documentation (`README.md` & `FAQ.md`) & Automated Verification:**
+   - Extend `README.md` and `FAQ.md` with Batch Conversion workflows and troubleshooting while preserving every `v0.1.0`–`v0.2.2` section and genericity rule.
+   - Add thorough `pytest` coverage for input resolution, output routing, batch engine, CLI batch mode, collisions, warnings, and edge cases.
 
-### Explicitly Out of Scope for MVP 3
-- Interactive Textual TUI (`cv2pdf --tui` / no-arg launch), TUI batch queue widgets, Scenario 11 TUI parity tests, and cross-platform launcher/distribution bundles (Stage 4 / MVP 4).
+### Explicitly Deferred / Out of Scope for MVP 3
+- **Optional WeasyPrint Backend (`WeasyPrintBackend`, `--pdf-backend`, `offline_url_fetcher`, `mdcv2pdf[weasyprint]`):** Deferred to a later stage/MVP 4+ if/when a template requires CSS3 features beyond PyMuPDF. Keep the existing `v0.2.2` `pdf_backend` config key (default `"pymupdf"`) and clean exit-3 `RenderError` for `"weasyprint"` completely untouched.
+- **Interactive Textual TUI (`cv2pdf --tui` / TUI batch queue):** Deferred to MVP 4.
 
 ---
 
-## 3. Package & Optional Dependency Specification
+## 3. Package & Version Specification
 
-- **Version bump:** `0.2.1` → `0.3.0` in `pyproject.toml`, `setup.py`, and `src/mdcv2pdf/__init__.py` (updating `__init__.py` docstring to reflect Stage 3 and adding `BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch` to `__all__`).
-- **`requirements.txt` (Core Offline Runtime — Unchanged Dependency List):**
-  - Remains strictly: `Jinja2==3.1.6`, `MarkupSafe==3.0.4`, `PyYAML==6.0.4`, `PyMuPDF==1.28.2` (plus dev `pytest==9.1.1`).
-  - `weasyprint` MUST NOT appear in `requirements.txt` or core `dependencies`/`install_requires` in `pyproject.toml` / `setup.py`.
-- **Optional Extra (`pyproject.toml` & `setup.py`):**
-  ```toml
-  [project.optional-dependencies]
-  weasyprint = [
-      "weasyprint>=60.0",
-  ]
+- **Version bump:** `0.2.2` → `0.3.0` in:
+  - `pyproject.toml` (`version = "0.3.0"`)
+  - `setup.py` (`version="0.3.0"` — MUST retain `BuildPyWithTemplates` and `cmdclass={"build_py": BuildPyWithTemplates}` unchanged)
+  - `src/mdcv2pdf/__init__.py` (`__version__ = "0.3.0"`, update module docstring to mention Quick Batch Handling, and export `ResolvedInputs`, `resolve_input_paths`, `BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch` in `__all__`)
+- **Dependencies:** `requirements.txt`, `pyproject.toml` `dependencies`, and `setup.py` `install_requires` remain unchanged (`Jinja2==3.1.6`, `MarkupSafe==3.0.4`, `PyYAML==6.0.4`, `PyMuPDF==1.28.2`, dev `pytest==9.1.1`). Zero new runtime or OS dependencies.
+- **Packaging Assets:** `MANIFEST.in`, `install.sh`, `launch.sh`, `launch.bat`, `launch.ps1`, and `scripts/package_dist.py` remain 100% intact and functional for `v0.3.0` distribution builds.
+
+---
+
+## 4. Flexible Batch Input Resolution (`src/mdcv2pdf/pipeline.py`)
+
+### 4.1 Data Model & Function Signature
+```python
+@dataclass(frozen=True)
+class ResolvedInputs:
+    """Resolved Markdown input paths and whether batch mode is active."""
+
+    files: tuple[Path, ...]
+    is_batch_mode: bool
+
+
+def resolve_input_paths(raw_inputs: Sequence[str]) -> ResolvedInputs:
+    """Resolve positional CLI inputs (files, wildcards/globs, directories) deterministically."""
+```
+
+### 4.2 Safe Filesystem Probing Helper
+Before calling `Path(raw).exists()`, `is_dir()`, or `is_file()` on arbitrary user strings, guard against embedded newlines/NUL characters and excessive path lengths (`len(raw) >= 4096`) and wrap `stat()` calls in `try/except (OSError, ValueError)` so invalid path strings never crash with unhandled `OSError`.
+
+### 4.3 Resolution Rules (Per Argument, In Order)
+1. **Empty input sequence:**
+   - If `not raw_inputs`, raise `ValidationError("missing required INPUT Markdown file (use --list-templates to list templates or --help for usage)")` (exit `2`).
+2. **Existing directory check (checked BEFORE glob expansion so literal directory names containing `[` work):**
+   - If `Path(raw).is_dir()`:
+     - Mark `had_dir_or_glob = True`.
+     - Scan direct children of `Path(raw)` (**non-recursive**):
+       - Skip hidden entries (`entry.name.startswith(".")`).
+       - Keep regular files only (`entry.is_file()`).
+       - Keep Markdown files with case-insensitive `.md` suffix (`entry.suffix.lower() == ".md"`).
+       - Sort deterministically by filename (`key=lambda p: p.name`).
+     - If 0 matching `.md` files are found, raise `ValidationError(f"{raw}: no Markdown (.md) files found in directory")` (exit `2`, zero files written).
+     - Append matched `Path` objects to the resolved list.
+3. **Existing regular file check (checked BEFORE glob expansion so literal filenames containing `[` or `?` work):**
+   - Else if `Path(raw).is_file()`:
+     - Append `Path(raw)` to the resolved list (does NOT set `had_dir_or_glob`).
+4. **Wildcard / glob pattern check (`glob.has_magic(raw)`):**
+   - Else if `glob.has_magic(raw)`:
+     - Mark `had_dir_or_glob = True`.
+     - Expand via `glob.glob(raw, recursive=True)`.
+     - Keep regular files only (`Path(match).is_file()`).
+     - Sort deterministically (`key=lambda p: str(p)`).
+     - If 0 regular files match, raise `ValidationError(f"no Markdown files matched pattern: {raw}")` (exit `2`, zero files written).
+     - Append matched `Path` objects to the resolved list.
+5. **Non-existent explicit directory hint (trailing separator):**
+   - Else if `raw.endswith("/") or raw.endswith("\\")`:
+     - Raise `ValidationError(f"directory not found: {raw}")` (exit `2`, zero files written).
+6. **Explicit non-existent file path:**
+   - Else append `Path(raw)` as-is:
+     - In single-file mode, `parse_file` raises the exact existing `v0.2.2` missing-file `ValidationError` (100% backward-compatible).
+     - In multi-file batch mode (e.g., `cv2pdf valid1.md missing.md valid2.md`), `run_batch` reports the missing-file `ValidationError` for `missing.md` and continues rendering `valid1.md` and `valid2.md`!
+
+### 4.4 Deduplication & `is_batch_mode` Rule
+- **Deduplication:** Preserve deterministic first-seen order while skipping duplicate files referring to the same path. Compute each path's deduplication key via `path.resolve()` (wrapped in `try/except OSError`, falling back to `path`). For example, `cv2pdf applications/ applications/cv.md` processes `applications/cv.md` exactly once.
+- **`is_batch_mode`:**
+  ```python
+  is_batch_mode = (len(deduped_files) > 1) or had_dir_or_glob
   ```
-  (Mirror `extras_require={"weasyprint": ["weasyprint>=60.0"]}` in `setup.py`.)
+  - `False` **ONLY** when a single explicit file path was supplied.
+  - `True` whenever `len(deduped_files) > 1` OR any original argument was a directory or wildcard/glob pattern (even if that directory or glob resolved to 1 file!).
 
 ---
 
-## 4. Optional WeasyPrint Backend (`src/mdcv2pdf/pdf_renderer.py`)
+## 5. Intuitive Output Routing (`--out` & `--out-dir`)
 
-### 4.1 Shared Deterministic Normalizer (`normalize_pdf_bytes`)
-Extract a reusable post-processing helper used by **both** `PyMuPdfBackend` and `WeasyPrintBackend`:
+### 5.1 Extended Output Path Helpers (`src/mdcv2pdf/pipeline.py`)
+Extend `resolve_html_output_path(...)`, `resolve_pdf_output_paths(...)`, `render_document_html(...)`, and `render_document_pdf(...)` with backward-compatible optional keyword arguments:
+- `out_dir: Optional[Path] = None`
+- `use_source_dir: bool = False`
 
-```python
-def normalize_pdf_bytes(
-    raw_pdf_bytes: bytes,
-    document: Document,
-    *,
-    subset_fonts: bool = False,
-) -> tuple[bytes, int]:
-    """Pin metadata/timestamps, clear XMP, normalize trailer /ID, and verify page count."""
-```
+Resolution precedence (identical for HTML and PDF):
+1. **Mutual exclusion guard:** If both `out_path is not None` and `out_dir is not None`, raise `ValidationError("--out and --out-dir cannot be used together")`.
+2. **Explicit target folder (`out_dir is not None`):**
+   - HTML-only: `Path(out_dir) / f"{Path(input_path).stem}.html"`
+   - PDF: `(Path(out_dir) / f"{Path(input_path).stem}.html", Path(out_dir) / f"{Path(input_path).stem}.pdf")`
+   - Explicitly overrides any `config.output` from frontmatter or `--config`.
+3. **Explicit file path (`out_path is not None`):**
+   - Exact existing `v0.2.2` behavior.
+4. **Batch default source-folder routing (`use_source_dir=True`):**
+   - HTML-only: `Path(input_path).parent / f"{Path(input_path).stem}.html"`
+   - PDF: `(Path(input_path).parent / f"{Path(input_path).stem}.html", Path(input_path).parent / f"{Path(input_path).stem}.pdf")`
+   - Explicitly overrides any single-file `config.output` from frontmatter or shared `--config` so batch documents never collide on a shared `output:` setting.
+5. **Default single-file fallback (`out_path is None`, `out_dir is None`, `use_source_dir=False`):**
+   - Exact existing `v0.2.2` behavior: `config.output` if set, else `<cwd>/<input_path.stem>.{html,pdf}`.
 
-Behaviour:
-1. Open `raw_pdf_bytes` via `pymupdf.open(stream=raw_pdf_bytes, filetype="pdf")`.
-2. Record initial `page_count = doc.page_count`.
-3. If `subset_fonts=True`, call `doc.subset_fonts()` inside a safe `try/except Exception`.
-4. Pin PDF Info metadata (`title=document.name`, `author=document.name`, `subject=document.get_metadata("subject") or ""`, `keywords=""`, `creator="mdcv2pdf"`, `producer="mdcv2pdf"`, `creationDate=_PINNED_PDF_DATE`, `modDate=_PINNED_PDF_DATE`) and call `doc.del_xml_metadata()`.
-5. Serialize with `doc.tobytes(garbage=3, deflate=True, clean=True)` and normalize trailer `/ID` in place via `_normalize_pdf_ids(...)`.
-6. Re-open with `pymupdf.open(stream=final_bytes, filetype="pdf")` to verify PDF structural integrity and obtain `verified_count = verify_doc.page_count`.
-7. Return `(final_bytes, verified_count if verified_count else page_count)`.
+### 5.2 CLI `--out` / `--out-dir` Classification Rules (`src/mdcv2pdf/cli.py`)
+> **Implementation Critical Note:** Classify the raw string `args.out` **before** converting to `Path`, because `pathlib.Path("out/")` strips trailing `/` and `\` separators.
 
-> **Lessons Learned Guardrails (CRITICAL):**
-> 1. **Zero-Drift DOM Pagination (`PyMuPdfBackend` only):** `PyMuPdfBackend` continues to run `_strip_at_page_blocks(...)` and `_enforce_pagination(...)` using the exact same ID-only DOM (zero injected sentinel tags) across measurement and final `DocumentWriter` render passes so 0.00 pt vertical drift and all `v0.2.1` pagination invariants remain unbroken.
-> 2. **Upright Overlays (`page.wrap_contents()`, `PyMuPdfBackend` only):** `PyMuPdfBackend` continues calling `page.wrap_contents()` before `tw.write_text(page)` inside `_draw_margin_furniture(...)`, then finalizes bytes through `normalize_pdf_bytes(..., subset_fonts=True)` and returns `PdfOutput(pdf_bytes=final_bytes, page_count=page_count, backend=self.name, warnings=pagination_warnings)`.
-> 3. **Native Paged Media (`WeasyPrintBackend` only):** `WeasyPrintBackend` MUST NOT strip `@page`, MUST NOT run `_enforce_pagination(...)`, and MUST NOT draw PyMuPDF `_draw_margin_furniture(...)` overlays — WeasyPrint natively honours CSS `@page` margin boxes (`@top-center` / `@bottom-center`) and CSS `break-inside: avoid` / `break-after: avoid` already declared in all 5 templates. It passes WeasyPrint's raw PDF bytes directly into `normalize_pdf_bytes(raw_pdf_bytes, document, subset_fonts=False)`.
+1. **Mutual exclusion:** If both `args.out` and `args.out_dir` are provided → raise `ValidationError("--out and --out-dir cannot be used together")` (exit `2`, zero files written).
+2. **`--out-dir <raw_out_dir>` provided:**
+   - Guard against existing regular file: if `Path(raw_out_dir).exists() and not Path(raw_out_dir).is_dir()` → raise `ValidationError(f"--out-dir path exists and is not a directory: {raw_out_dir}")` (exit `2`, zero files written).
+   - Route to `out_dir = Path(raw_out_dir)`, `out_path = None`, `use_source_dir = False` (both single-file and batch mode).
+3. **`--out <raw_out>` provided:**
+   - Compute safely (with guarded `stat()`):
+     - `is_existing_dir = Path(raw_out).is_dir()`
+     - `is_existing_file = Path(raw_out).is_file()`
+     - `has_trailing_sep = raw_out.endswith("/") or raw_out.endswith("\\")`
+     - `has_output_file_ext = Path(raw_out).suffix.lower() in {".pdf", ".html", ".htm"}`
+   - **When `is_batch_mode == False` (single explicit file):**
+     - If `is_existing_dir or has_trailing_sep`:
+       - Treat as target output folder: `out_dir = Path(raw_out)`, `out_path = None`.
+     - Else:
+       - Exact `v0.2.2` file output behavior: `out_path = Path(raw_out)`, `out_dir = None`.
+   - **When `is_batch_mode == True` (folder, glob, or 2+ files):**
+     - If `is_existing_file`:
+       - Raise `ValidationError(f"--out must be a folder path (not a file like '{raw_out}') when converting multiple inputs or a directory")` (exit `2`, zero files written).
+     - Else if `is_existing_dir or has_trailing_sep`:
+       - Treat as target output folder: `out_dir = Path(raw_out)`, `use_source_dir = False`.
+     - Else if `has_output_file_ext`:
+       - Raise `ValidationError(f"--out must be a folder path (not a file like '{raw_out}') when converting multiple inputs or a directory")` (exit `2`, zero files written).
+     - Else (non-existent path without `.pdf`/`.html`/`.htm` extension, e.g., `--out exported` or `--out build/pdfs`):
+       - Treat as target output folder (created automatically when writing): `out_dir = Path(raw_out)`, `use_source_dir = False`.
+4. **Neither `--out` nor `--out-dir` provided:**
+   - **When `is_batch_mode == False`:** `out_path = None`, `out_dir = None`, `use_source_dir = False` (exact `v0.2.2` behavior).
+   - **When `is_batch_mode == True`:** `out_path = None`, `out_dir = None`, `use_source_dir = True` (each document writes `<input.parent>/<input.stem>.{html,pdf}`).
 
-### 4.2 Offline-Only URL Fetcher (`offline_url_fetcher`)
-To guarantee Section 3.9 ("No network calls at runtime, no telemetry, no external services, no remote web fonts"):
+### 5.3 Output Routing Summary Matrix
 
-```python
-def offline_url_fetcher(url: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
-    """Allow only local `file://` and inline `data:` URIs; block all network schemes."""
-```
-
-Rules:
-- Parse `url` with `urllib.parse.urlsplit(url)`.
-- Reject any scheme not in `{"file", "data"}` (including `http`, `https`, `ftp`, empty scheme / protocol-relative `//host`, etc.) by raising `RenderError(f"offline mode blocks remote URL fetch: {url}")`.
-- For `file://` URIs:
-  - Reject any non-local hostname (anything other than `""` or `"localhost"`) with `RenderError(f"offline mode blocks remote URL fetch: {url}")`.
-  - Unquote `parsed.path` safely (handling POSIX paths and Windows `/C:/...` paths), guard against embedded newlines/NULs and excessive path lengths (`len >= 4096`), and wrap filesystem access in `try/except (OSError, ValueError)`.
-  - Verify the local file exists and is a regular file (otherwise raise `RenderError(f"offline local asset not found: {url}")`), read raw bytes locally, infer MIME type via `mimetypes.guess_type(str(local_path))[0] or "application/octet-stream"`, and return `{"string": file_bytes, "mime_type": mime_type}`.
-- For `data:` URIs:
-  - Parse RFC 2397 `data:[<mediatype>][;base64],<payload>` locally (splitting on the first `,`; raising `RenderError` if `,` is missing or base64 decoding fails).
-  - Default `mime_type` to `"text/plain;charset=US-ASCII"` (or parsed `<mediatype>` stripped of `;base64`), decode base64 or percent-encoded bytes locally, and return `{"string": payload_bytes, "mime_type": mime_type}`.
-
-### 4.3 `WeasyPrintBackend` Implementation & Error Diagnostics
-```python
-class WeasyPrintBackend:
-    """Optional offline PDF backend powered by WeasyPrint (installed separately)."""
-
-    name: str = "weasyprint"
-
-    def __init__(
-        self,
-        *,
-        template_name: str = "",
-        module_loader: Optional[Callable[[], Any]] = None,
-    ) -> None: ...
-```
-
-Behaviour:
-1. Validate page geometry via `compute_page_geometry(config)` first so degenerate margins fail with `ValidationError` (exit `2`) identically across both backends.
-2. Dynamically load `weasyprint` via `self._module_loader()` (defaulting to `lambda: importlib.import_module("weasyprint")`):
-   - On `ImportError`: raise `RenderError` (exit `3`, zero files written):
-     ```python
-     f"template '{self.template_name}' requires optional PDF backend 'weasyprint', "
-     "which is not installed. Install with: pip install \"mdcv2pdf[weasyprint]\" "
-     "(or override with --pdf-backend pymupdf)."
-     ```
-   - On `OSError` (e.g., missing native `libpango`, `libharfbuzz`, `libgobject`, `libcairo` shared libraries): raise `RenderError` (exit `3`, zero files written):
-     ```python
-     f"template '{self.template_name}' requires optional PDF backend 'weasyprint', "
-     f"but required native system libraries could not be loaded ({exc}). "
-     "Install system libraries for WeasyPrint or override with --pdf-backend pymupdf."
-     ```
-   - Both messages preserve the exact substring `"optional PDF backend 'weasyprint'"` verified by existing `v0.2.0`/`v0.2.1` tests.
-   - **Zero Silent Fallback:** NEVER silently switch to `pymupdf` or write degraded output.
-3. Render the full Stage 1 HTML via `wp_module.HTML(string=html, url_fetcher=offline_url_fetcher).write_pdf()`:
-   - Validate that the returned value is non-empty `bytes` (raising `RenderError` otherwise).
-   - If `offline_url_fetcher` or internal validation raises `ValidationError` or `RenderError`, propagate it directly (zero files written).
-   - Wrap any other WeasyPrint exception in `RenderError(f"WeasyPrint failed to render PDF: {exc}")`.
-4. Normalize output via `final_bytes, page_count = normalize_pdf_bytes(raw_pdf_bytes, document, subset_fonts=False)`.
-5. Return `PdfOutput(pdf_bytes=final_bytes, page_count=page_count, backend=self.name, warnings=())`.
-
-### 4.4 Backend Dispatch (`get_pdf_backend` & `render_pdf`)
-- `get_pdf_backend(name: str, template_name: str, *, weasyprint_loader: Optional[Callable[[], Any]] = None) -> PdfBackend`:
-  - `"pymupdf"` → `PyMuPdfBackend()`
-  - `"weasyprint"` → `WeasyPrintBackend(template_name=template_name, module_loader=weasyprint_loader)`
-  - Any other value → `ValidationError(f"invalid pdf_backend '{name}': expected 'pymupdf' or 'weasyprint'")`
-- `render_pdf(html: str, document: Document, config: ResolvedConfig, template_name: str, *, weasyprint_loader: Optional[Callable[[], Any]] = None) -> PdfOutput`:
-  - Backward-compatible optional keyword `weasyprint_loader` forwarded to `get_pdf_backend(...)`.
+| Invocation | `is_batch_mode` | Output Destination |
+| --- | --- | --- |
+| `cv2pdf cv.md` | `False` | `config.output` if set, else `<cwd>/cv.{html,pdf}` (`v0.2.2` exact) |
+| `cv2pdf cv.md --out out/my.pdf` | `False` | `out/my.html`, `out/my.pdf` (`v0.2.2` exact) |
+| `cv2pdf cv.md --out exported/` (or existing dir `exported`) | `False` | `exported/cv.html`, `exported/cv.pdf` |
+| `cv2pdf cv.md --out-dir exported` | `False` | `exported/cv.html`, `exported/cv.pdf` |
+| `cv2pdf applications/` | `True` | `applications/<stem>.html`, `applications/<stem>.pdf` (source folder) |
+| `cv2pdf "applications/*.md"` | `True` | `applications/<stem>.html`, `applications/<stem>.pdf` (source folder) |
+| `cv2pdf dir1/a.md dir2/b.md` | `True` | `dir1/a.{html,pdf}` and `dir2/b.{html,pdf}` (each in its own source folder) |
+| `cv2pdf applications/ --out exported` (or `--out exported/` or `--out-dir exported`) | `True` | `exported/<stem>.html`, `exported/<stem>.pdf` (folder auto-created) |
+| `cv2pdf applications/ --out combined.pdf` | `True` | Exit `2` `ValidationError` (zero files written) |
+| `cv2pdf cv.md --out a.pdf --out-dir out/` | `False` | Exit `2` `ValidationError` (zero files written) |
 
 ---
 
-## 5. Shared Batch Engine & CLI Batch Parity (`src/mdcv2pdf/pipeline.py`, `src/mdcv2pdf/cli.py`)
+## 6. Shared Batch Engine (`src/mdcv2pdf/pipeline.py`) & CLI Integration (`src/mdcv2pdf/cli.py`)
 
-### 5.1 Shared Batch Data Models & Runner (`src/mdcv2pdf/pipeline.py`)
-Designed to power both Stage 3 CLI batch mode and Stage 4 Textual TUI batch queues with 100% identical semantics, harmonized with `v0.2.1`'s `PdfRenderResult` contract:
+### 6.1 Shared Batch Data Models & Runner (`src/mdcv2pdf/pipeline.py`)
+Designed to power both Stage 3 CLI batch handling and Stage 4 Textual TUI batch queues with 100% identical semantics:
 
 ```python
 @dataclass(frozen=True)
@@ -183,6 +217,7 @@ class BatchJob:
     templates_dir: Optional[Path] = None
     out_path: Optional[Path] = None
     out_dir: Optional[Path] = None
+    use_source_dir: bool = False
 
 
 @dataclass(frozen=True)
@@ -217,147 +252,154 @@ class BatchSummary:
     warnings: int
     total_pages: int
     exit_code: int
-```
 
-```python
+
 def run_batch(
     jobs: Sequence[BatchJob],
     *,
     mode: Literal["check", "html", "pdf"] = "pdf",
     write: bool = True,
-    weasyprint_loader: Optional[Callable[[], Any]] = None,
-) -> BatchSummary: ...
+) -> BatchSummary:
+    """Run check, HTML, or PDF conversion across a sequence of BatchJob entries."""
 ```
 
-#### Output Path Resolution & `--out-dir` Rules
-1. Extend `resolve_html_output_path(...)`, `resolve_pdf_output_paths(...)`, `render_document_html(...)`, and `render_document_pdf(...)` with optional `out_dir: Optional[Path] = None` (and optional `weasyprint_loader` on `render_document_pdf`):
-   - Validation guard: if both `out_path` and `out_dir` are provided, raise `ValidationError("--out and --out-dir cannot be used together")`.
-   - When `out_dir` is set:
-     - HTML-only target: `Path(out_dir) / f"{Path(input_path).stem}.html"`
-     - PDF targets: `(Path(out_dir) / f"{Path(input_path).stem}.html", Path(out_dir) / f"{Path(input_path).stem}.pdf")`
-     - `--out-dir` explicitly overrides `config.output` and frontmatter `output` so shared variant configs (such as `examples/variant.yaml`, which sets `output: out/alex-morgan-cv.pdf`) work seamlessly across `cv2pdf cv.md letter.md --config variant.yaml --out-dir out/`.
-   - When neither `out_path` nor `out_dir` is set: existing single-file precedence (`config.output` > `<cwd>/<stem>.html|.pdf`) remains 100% unchanged.
-
-#### Duplicate Output-Path Collision Guard (in `run_batch`)
-- Enforced when `write=True` and `mode in {"html", "pdf"}`.
-- Track `claimed_outputs: dict[Path, Path]` mapping each already-written resolved output path (`path.resolve()`) to the earlier `job.input_path`.
-- For each job:
-  1. Run `check_document(...)` first so malformed Markdown or invalid config reports its real `file:line` `ValidationError` rather than a spurious collision error.
-  2. Resolve the job's target output path(s) (`html_output_path`, and `pdf_output_path` in `pdf` mode).
+### 6.2 Duplicate Output-Path Collision Guard (in `run_batch`)
+- Active when `write=True` and `mode in {"html", "pdf"}`.
+- Maintain `claimed_outputs: dict[Path, Path]` mapping each successfully written resolved output path (`target.resolve()`) to the earlier `job.input_path`.
+- For each `job` in `jobs`:
+  1. Run `check_document(...)` first so malformed Markdown, missing files, or invalid config report their real `file:line` `ValidationError` rather than a spurious collision error.
+  2. Resolve the job's target path(s) via `resolve_html_output_path(...)` or `resolve_pdf_output_paths(...)` (passing `out_path=job.out_path`, `out_dir=job.out_dir`, `use_source_dir=job.use_source_dir`).
   3. Check whether any resolved target (`target.resolve()`) is already in `claimed_outputs`.
-     - If a collision is detected (e.g., `dir1/cv.md` and `dir2/cv.md` into the same `--out-dir`, or two files sharing the same `config.output` without `--out-dir`), fail **that job** cleanly with `status="validation_error"`, `exit_code=2`, `error_message=f"{job.input_path}: output path '{target}' collides with '{earlier}' (use distinct filenames or --out-dir)"`, writing zero files for the colliding job, preserving the earlier job's files untouched, and continuing to any remaining jobs.
-  4. Render in memory and write output file(s) atomically; ONLY after writing succeeds, register the written resolved path(s) in `claimed_outputs` (so a failed earlier job that wrote zero files never falsely blocks a later job).
+     - If a collision is detected (e.g., `dir1/cv.md` and `dir2/cv.md` targeting the same `--out out/` folder), fail **that job** cleanly with:
+       - `status="validation_error"`, `exit_code=2`
+       - `error_message=f"{job.input_path}: output path '{target}' collides with '{earlier}' (use distinct filenames or separate output folders)"`
+       - Zero files written for the colliding job; earlier job's files remain untouched; remaining jobs continue normally.
+  4. Render HTML (and PDF in `"pdf"` mode) completely in memory using the already-checked `CheckResult` (avoiding duplicate parsing) and write output file(s) atomically.
+  5. **Only after writing succeeds**, register each written resolved path in `claimed_outputs` so a failed earlier job never falsely blocks a later job.
 
-#### Continue-on-Error, Warning Tally & Aggregate Exit Code Rules
+### 6.3 Continue-on-Error, Warnings & Aggregate Exit Codes
 - Each job runs in complete isolation:
-  - `ValidationError` → `BatchItemResult(status="validation_error", exit_code=2, error_message=exc.format_error(), ...)` — zero files written for that job.
-  - `RenderError` → `BatchItemResult(status="render_error", exit_code=3, error_message=exc.format_error(), ...)` — zero files written for that job.
-  - One failing job NEVER stops subsequent jobs in `jobs`.
-- Warning tally (`BatchSummary.warnings`):
+  - `ValidationError` → `BatchItemResult(status="validation_error", exit_code=2, error_message=exc.format_error(), ...)` with zero files written for that job.
+  - `RenderError` → `BatchItemResult(status="render_error", exit_code=3, error_message=exc.format_error(), ...)` with zero files written for that job.
+  - Any failing job NEVER aborts subsequent jobs in the batch.
+- **Warning tally (`BatchSummary.warnings`):**
   - Per succeeded item: `(1 if item.warning else 0) + len(item.pagination_warnings)`.
-  - Summed across all items so both `page_count_target` warnings and any `pagination_warnings` are accurately surfaced.
-- Aggregate `BatchSummary.exit_code`:
-  - `0` if `failed == 0` (including non-blocking `page_count_target` and pagination warnings).
-  - `3` if any item has `exit_code == 3` (`render_error`).
+  - Summed across all items so both `page_count_target` warnings and any PyMuPDF `pagination_warnings` are accurately counted and surfaced.
+- **Aggregate `BatchSummary.exit_code`:**
+  - `0` when `failed == 0` (including when non-blocking warnings occurred).
+  - `3` when any item has `exit_code == 3` (`render_error`).
   - `2` otherwise (one or more `validation_error` items, zero `render_error` items).
 
-### 5.2 CLI Updates (`src/mdcv2pdf/cli.py`)
-1. **Positional Inputs:** Change `"input"` (`nargs="?"`) to `"inputs"` with `nargs="*"` (`metavar="INPUT"`):
-   - Zero inputs (without `--list-templates` / `--tui`) → `ValidationError` (exit `2`), preserving existing message (`"missing required INPUT Markdown file..."`).
-   - 1 input → preserves **exact** `v0.2.1` single-file behavior & stdout/stderr formatting (100% backward-compatible with all existing tests), plus supports `--out-dir` and `--pdf-backend`.
-   - 2+ inputs → invokes `run_batch(...)` with shared `--config`, `--out-dir`, `--templates-dir`, and CLI override flags.
-2. **New CLI Flags:**
-   - `--out-dir PATH`: Output directory for generated HTML/PDF files (ideal for batch conversion; mutually exclusive with `--out`).
-   - `--pdf-backend NAME`: Override PDF rendering backend (`pymupdf` or `weasyprint`); participates in the 5-layer cascade (highest priority).
-3. **CLI Flag Validation Guards (Exit Code `2`, Zero Files Written):**
-   - `--out` combined with `--out-dir` → `ValidationError("--out and --out-dir cannot be used together")`.
-   - `--out` combined with 2+ input files → `ValidationError("--out cannot be used with multiple input files; use --out-dir instead")`.
-   - Explicitly provided `--config PATH` in multi-file batch mode: pre-validate once via `load_config_file(config_path)` before running the batch so a missing or malformed shared config fails cleanly once with `ValidationError` (exit `2`, zero files written) rather than repeating the same config error N times.
-   - `--tui` → exits `2` with updated Stage 4 notice (`MVP 3 (Stage 3: Optional WeasyPrint Backend & CLI Batch)`).
-   - `--version` → prints `cv2pdf 0.3.0`.
-4. **`--list-templates` Enhancement:**
-   - If a template's `defaults.yaml` sets a non-default `pdf_backend` (i.e., non-empty value other than `"pymupdf"`, such as `"weasyprint"`), append `, backend=<value>` in `_format_template_summary(...)` while keeping all standard PyMuPDF template summaries unchanged.
-5. **Multi-File Batch Stdout/Stderr Output Format:**
-   - Per document (in input order):
-     - `check` ok (`stdout`): `Valid: <input_path> (Template: <template>, Sections: <s1, s2, ...>)`
-     - `html` ok (`stdout`): `Wrote <html_output_path>`
-     - `pdf` ok:
-       - `stdout`: `Wrote <html_output_path>`
-       - `stdout`: `Wrote <pdf_output_path> (<N> page|pages)`
-       - if `item.warning` (`stdout`): `<input_path>: <warning>`
-       - for each `pwarn` in `item.pagination_warnings` (`stderr`): `<input_path>: <pwarn>`
-     - error (`stderr`): `<error_message>`
-   - Final summary line on `stdout`:
-     - `pdf`: `Batch summary: <succeeded>/<total> rendered (<total_pages> total <page|pages>), <warnings> warning(s), <failed> failure(s).`
-     - `html`: `Batch summary: <succeeded>/<total> rendered (HTML only), <failed> failure(s).`
-     - `check`: `Batch summary: <succeeded>/<total> valid, <failed> failure(s). No files written.`
+### 6.4 CLI Updates (`src/mdcv2pdf/cli.py`)
+1. **Positional Inputs:** Change `"input"` (`nargs="?"`) to `"inputs"` with `nargs="*"` (`metavar="INPUT"`, updated help text mentioning files, wildcard patterns, or folders).
+2. **Flags:**
+   - Update `--out` help text: `"Output file path (single file) or output folder path (single or batch)"`.
+   - Add `--out-dir PATH`: `"Output directory for generated HTML/PDF files (mutually exclusive with --out)"`.
+   - Update `--version` → prints `cv2pdf 0.3.0`.
+   - Update `--tui` notice → mentions MVP 3 (`Quick Batch Handling`) and Stage 4 TUI.
+   - Do **not** add `--pdf-backend` (deferred with optional WeasyPrint).
+3. **Validation Order:**
+   - Handle `--tui` and `--list-templates` first (preserving exact `v0.2.2` behavior).
+   - If `not args.inputs`, raise `ValidationError("missing required INPUT Markdown file (use --list-templates to list templates or --help for usage)")`.
+   - Collect CLI overrides (`_collect_cli_overrides(args)`).
+   - Resolve inputs via `resolved = resolve_input_paths(args.inputs)`.
+   - Validate & classify `--out` / `--out-dir` against `resolved.is_batch_mode` (Section 5.2) BEFORE running `--check`, `--html-only`, or PDF rendering so invalid flag combinations always exit `2` with zero files written.
+   - When `resolved.is_batch_mode` is `True` and `args.config` is set: pre-validate the shared config file once via `load_config_file(config_path)` so missing, unreadable, malformed, or unknown-key configs fail cleanly once (exit `2`, zero files written).
+4. **Execution & Output Formatting:**
+   - **Single explicit file (`resolved.is_batch_mode == False`):**
+     - Preserves **exact** `v0.2.2` stdout/stderr formatting (100% backward-compatible with all existing tests), forwarding resolved `out_path` / `out_dir` to `render_document_html` / `render_document_pdf`.
+   - **Batch mode (`resolved.is_batch_mode == True`):**
+     - Builds `BatchJob` list for `resolved.files` and calls `run_batch(jobs, mode=mode, write=(mode != "check"))`.
+     - Per item (in deterministic input order):
+       - `check` ok (`stdout`): `Valid: <input_path> (Template: <template>, Sections: <s1, s2, ...>)`
+       - `html` ok (`stdout`): `Wrote <html_output_path>`
+       - `pdf` ok:
+         - `stdout`: `Wrote <html_output_path>`
+         - `stdout`: `Wrote <pdf_output_path> (<N> page|pages)`
+         - if `item.warning` (`stdout`): `<input_path>: <warning>`
+         - for each `pwarn` in `item.pagination_warnings` (`stderr`): `<input_path>: <pwarn>`
+       - error (`stderr`): `<error_message>`
+     - Final summary line on `stdout`:
+       - `pdf`: `Batch summary: <succeeded>/<total> rendered (<total_pages> total <page|pages>), <warnings> warning(s), <failed> failure(s).`
+       - `html`: `Batch summary: <succeeded>/<total> rendered (HTML only), <failed> failure(s).`
+       - `check`: `Batch summary: <succeeded>/<total> valid, <failed> failure(s). No files written.`
+     - Returns `summary.exit_code`.
 
 ---
 
-## 6. Living Documentation Updates (`README.md` & `FAQ.md`)
+## 7. Living Documentation Updates (`README.md` & `FAQ.md`)
 
-**Lesson Learned Contract:** Extend — NEVER delete or overwrite — any MVP 1, MVP 2, or MVP 2.1 sections in `README.md` or `FAQ.md` (locked by `tests/test_genericity_and_docs.py`). Keep all generic docs 100% free of personal template names, personal emails, or real person/employer references.
+Preserve **100%** of all existing `v0.1.0`, `v0.2.0`, `v0.2.1`, and `v0.2.2` sections and contracts (locked by `tests/test_genericity_and_docs.py`). Keep all generic documentation 100% free of real personal/employer references or non-generic template names.
 
-1. **`README.md`** updates:
-   - Preserve ALL existing `v0.2.1` sections intact — specifically including `Project Overview & Philosophy`, `Installation & Setup`, `Architecture Overview`, `Markdown Convention` (with inline formatting in headline & contact lines), `Configuration Schema & 5-Layer Cascade`, `Print Furniture (@page CSS & PDF Margin Boxes) & Entry-Boundary Pagination`, `Templates Collection & Adding Custom Templates`, `CLI Usage & Worked Examples`, **`Changing Fonts via CLI`**, and `Exit Codes`.
-   - Update progressive delivery status to **MVP 3 (`v0.3.0`) — Stage 3: Optional WeasyPrint Fallback Backend & CLI Batch Conversion** (keeping Stage 1 and Stage 2 historical summaries intact).
-   - Document optional WeasyPrint fallback backend (`pip install "mdcv2pdf[weasyprint]"`, `pdf_backend: weasyprint` in `defaults.yaml`/frontmatter/`--config`, `--pdf-backend` CLI override, zero core system library dependencies, strict offline `offline_url_fetcher`, native `@page` & CSS break support, deterministic metadata/ID normalization, and explicit exit-3 diagnostics when unavailable).
-   - Document CLI multi-file batch conversion (`cv2pdf cv.md letter.md --config variant.yaml --out-dir out/`, `--out-dir`, continue-on-error semantics, duplicate output-path collision guard, batch summary line, and aggregate exit codes).
-2. **`FAQ.md`** updates:
-   - Preserve ALL existing `v0.2.1` entries (Q1–Q15, including Q14 entry-boundary pagination and Q15 header inline Markdown) and `Testing Procedures` intact.
-   - Update Q13 to cover Stage 3 optional WeasyPrint installation (`pip install "mdcv2pdf[weasyprint]"`), missing native system library troubleshooting (`libpango`/`libharfbuzz`/`libgobject`/`libcairo`), and `--pdf-backend pymupdf` override.
-   - Add troubleshooting Q&A for batch output-path collisions (`--out-dir` with identical filename stems or shared `config.output`) and `--out` vs `--out-dir` mutual exclusion.
-   - Update `Current MVP Limitations` to reflect Stage 3 completion (`v0.3.0`), noting that Stage 4 (interactive Textual TUI, TUI batch queue, and cross-platform packaging) remains upcoming (preserving keywords `"Stage 2"`, `"Stage 3"`, `"Stage 4"`, `"weasyprint"`, `"pymupdf"`, `"Warning: page count"`, `"page margins exceed"`).
-
----
-
-## 7. MVP 3 Acceptance Criteria & Verification Matrix
-
-MVP 3 is complete only when all **265 untouched MVP 1 / MVP 2 / MVP 2.1 tests pass** (with `tests/test_cli.py::TestCliEndToEnd::test_version_reports_0_2_1` updated to assert `cv2pdf 0.3.0` for the version bump) PLUS new Stage 3 automated `pytest` tests verify every requirement below:
-
-1. **Zero Core System Dependencies:**
-   - `requirements.txt`, `pyproject.toml` core `dependencies`, and `setup.py` `install_requires` contain NO `weasyprint`.
-   - `pyproject.toml` (`[project.optional-dependencies]`) and `setup.py` (`extras_require`) declare the optional `weasyprint` extra.
-   - `cv2pdf --version` prints `cv2pdf 0.3.0`.
-2. **Optional WeasyPrint Backend — Missing Package & Missing Native Library Handling:**
-   - When `weasyprint` raises `ImportError` OR `OSError` (simulated missing `libpango`/`libgobject`), PDF render exits `3`, emits a clear message containing `"optional PDF backend 'weasyprint'"` plus actionable install and `--pdf-backend pymupdf` override guidance, writes zero `.html`/`.pdf` files, and NEVER silently falls back to PyMuPDF.
-   - `--check` and `--html-only` still succeed (exit `0`) on templates declaring `pdf_backend: weasyprint` even when WeasyPrint is not installed.
-   - Degenerate margins (`margins: 120mm`) fail with `ValidationError` (exit `2`) before backend rendering even when `pdf_backend: weasyprint` is selected.
-3. **Optional WeasyPrint Backend — Mocked End-to-End Rendering, Offline Guard & Determinism:**
-   - With a mocked/injected WeasyPrint module returning valid PDF bytes:
-     - `WeasyPrintBackend.render()` passes full Stage 1 HTML (preserving `@page` margin boxes and CSS `break-inside: avoid` / `break-after: avoid` untouched, with zero `mdcv-pg-` pagination IDs and zero PyMuPDF margin overlays) together with `offline_url_fetcher`.
-     - Normalizes metadata & `/ID` via `normalize_pdf_bytes(..., subset_fonts=False)`, returns `PdfOutput(pdf_bytes=..., page_count=..., backend="weasyprint", warnings=())`, and produces byte-identical PDFs on repeated runs.
-     - `offline_url_fetcher` blocks `http://`, `https://`, `ftp://`, `//example.com/...`, and remote `file://remotehost/...` with `RenderError` (zero network calls) while permitting local `file://` font/asset files and inline `data:` URIs (base64 & percent-encoded).
-4. **`--pdf-backend` CLI Flag & 5-Layer Cascade:**
-   - Verified precedence: built-in (`pymupdf`) < template `defaults.yaml` < frontmatter < `--config` < CLI `--pdf-backend` (including overriding a `weasyprint` template back to `--pdf-backend pymupdf` cleanly!).
-   - Invalid `--pdf-backend foo` exits `2` with zero files written.
-   - `--list-templates` displays `, backend=weasyprint` for custom templates declaring `pdf_backend: weasyprint` while keeping built-in PyMuPDF template lines unchanged.
-5. **CLI Batch Mode — Happy Path (`pdf`, `html-only`, `check`):**
-   - `cv2pdf examples/alex-morgan-cv.md examples/alex-morgan-letter.md --config examples/variant.yaml --out-dir <tmp>/out` writes `out/alex-morgan-cv.html`, `out/alex-morgan-cv.pdf`, `out/alex-morgan-letter.html`, `out/alex-morgan-letter.pdf` (overriding `variant.yaml`'s single `output:` cleanly!), reports per-file page counts, prints final `Batch summary: 2/2 rendered (<N> total pages), 0 warning(s), 0 failure(s).`, and exits `0`.
-   - Batch `--html-only` writes `.html` files only and exits `0`.
-   - Batch `--check` validates all files, writes zero files, prints batch summary, and exits `0`.
-   - Single-file `--out-dir` works cleanly for both PDF and `--html-only` modes.
-6. **CLI Batch Mode — Continue-on-Error, Warnings & Aggregate Exit Codes:**
-   - Batch with `[valid1.md, malformed.md, valid2.md]` renders `valid1.md` and `valid2.md` completely, reports `malformed.md:<line>: ...` to `stderr`, writes zero files for `malformed.md`, prints summary (`2/3 rendered ... 1 failure(s)`), and exits `2`.
-   - Batch with `[valid1.md, weasyprint_tpl_doc.md, valid2.md]` renders `valid1.md` and `valid2.md`, reports `RenderError` for the missing backend doc, writes zero files for it, and exits `3`.
-   - Batch with both a `ValidationError` (2) and a `RenderError` (3) exits `3`.
-   - Batch where one document exceeds `page_count_target` prints `<input>: Warning: page count ...` to `stdout`, increments summary warning count, and still exits `0` when all documents succeed; any `pagination_warnings` are surfaced on `BatchItemResult.pagination_warnings`, printed to `stderr`, and included in the summary warning count.
-7. **CLI Batch Mode — Collision & Flag Guards:**
-   - `--out` with 2+ inputs exits `2` with clear error and zero files written.
-   - `--out` combined with `--out-dir` exits `2` with clear error and zero files written.
-   - Missing or malformed shared `--config` in multi-file batch mode fails once with exit `2` and zero files written.
-   - Two inputs with identical stems (`dir1/cv.md` and `dir2/cv.md`) into the same `--out-dir` render the first cleanly and report a collision `ValidationError` (exit `2`) for the second without overwriting the first.
-8. **Shared `run_batch(...)` API Parity (Stage 4 Readiness):**
-   - Direct unit tests of `run_batch([BatchJob(cv, config_path=cfg1), BatchJob(letter, cli_overrides={"template": "letter"})])` verify per-job independent configs/overrides, per-job warning/pagination-warning fields, and byte-identical output compared to equivalent CLI invocations.
-9. **Regression, `v0.2.1` Invariants, Genericity & Docs Verification:**
-   - All `v0.2.1` pagination, header inline Markdown, and single-line entry-heading tests (`tests/test_feedback_fixes_v021.py`) pass 100% untouched.
-   - `README.md` (including `Changing Fonts via CLI`), `FAQ.md`, and `tests/test_genericity_and_docs.py` pass with zero regressions.
+1. **`README.md` updates:**
+   - Preserve ALL existing sections intact — including `Project Overview & Philosophy`, `Installation & Setup` (cross-machine wheel/`pipx`, portable ZIP with `install.sh` / `launch.*`, editable dev install — updating `v0.2.2` artifact/tag examples to `v0.3.0`), `Architecture Overview` (updating `pipeline.py` row to mention `resolve_input_paths` and `run_batch`), `Markdown Convention`, `Configuration Schema & 5-Layer Cascade`, `Print Furniture (@page CSS & PDF Margin Boxes) & Entry-Boundary Pagination`, `Templates Collection & Adding Custom Templates`, `CLI Usage & Worked Examples`, **`Changing Fonts via CLI`**, and `Exit Codes`.
+   - Update progressive delivery status to **MVP 3 (`v0.3.0`) — Quick Batch Handling (Wildcards, Folders & Folder Output Routing)** while retaining Stage 1, Stage 2, and Stage 4 roadmap summaries.
+   - Add a clear **Batch Conversion (Folders, Wildcards & Output Folder Routing)** subsection under `CLI Usage & Worked Examples` demonstrating:
+     - Folder input: `cv2pdf applications/` (writes each `.html` + `.pdf` into `applications/` alongside its source `.md`)
+     - Wildcard input: `cv2pdf "applications/*.md"` and recursive `cv2pdf "docs/**/*.md"` (and shell-expanded `cv2pdf applications/*.md`)
+     - Routing all outputs into one folder: `cv2pdf applications/ --out exported/` (or `--out exported` or `--out-dir exported`)
+     - Single file routed into a folder: `cv2pdf cv.md --out exported/`
+     - Batch `--check` and `--html-only`, continue-on-error behavior, duplicate output-path collision protection, and aggregate exit codes (`0` / `2` / `3`)
+     - **Shared `--config` Tip (`template:` precedence):** Explain clearly that because `--config` overrides document frontmatter in the 5-layer cascade, when batch-converting a folder containing mixed document types (e.g. CVs with `template: modern` and cover letters with `template: letter`), omit `template:` from the shared `--config` file so each document's own frontmatter `template:` is honoured while sharing typography, margins, accent colour, and print furniture.
+2. **`FAQ.md` updates:**
+   - Preserve ALL existing entries (Q1–Q15), `Testing Procedures`, and all contract keywords (`"Stage 2"`, `"Stage 3"`, `"Stage 4"`, `"weasyprint"`, `"pymupdf"`, `"Warning: page count"`, `"page margins exceed"`).
+   - Add concise troubleshooting Q&As covering:
+     - Batch output routing rules (why folder/wildcard batches write into each file's source folder by default, why `--out combined.pdf` is rejected in batch mode, and how `--out <folder>` / `--out-dir <folder>` work).
+     - Duplicate filename stem collisions in batch mode (e.g., `dir1/cv.md` and `dir2/cv.md` into the same `--out out/` folder).
+     - Mixing CVs and cover letters in a single batch with a shared `--config` (omitting `template:` from the shared config so frontmatter `template:` takes effect) and shell-expanded single-match globs vs quoted globs/folders.
+   - Update `Current MVP Limitations` to reflect **MVP 3 (`v0.3.0`)** completion, noting that Stage 4 (interactive Textual TUI) remains upcoming and optional WeasyPrint fallback remains deferred unless a future template requires CSS3 beyond PyMuPDF.
 
 ---
 
-## 8. Future MVP Roadmap (High-Level Placeholder Only)
+## 8. MVP 3 Acceptance Criteria & Verification Matrix
+
+MVP 3 is complete only when all **265 untouched `v0.2.2` tests pass** (with `tests/test_cli.py::TestCliEndToEnd::test_version_reports_0_2_2` updated to verify `cv2pdf 0.3.0`) PLUS new automated `pytest` tests (e.g., `tests/test_batch_v030.py`) verify every requirement below:
+
+1. **Version, Packaging & Zero-Regression Guardrails:**
+   - `cv2pdf --version` prints `cv2pdf 0.3.0`; `mdcv2pdf.__version__ == "0.3.0"`.
+   - `requirements.txt`, `pyproject.toml`, and `setup.py` add zero new dependencies and preserve `BuildPyWithTemplates`, `MANIFEST.in`, `install.sh`, `launch.*`, `scripts/package_dist.py`, and `_scan_pdf_id_span` intact.
+   - All existing `v0.2.2` single-file CLI, pagination, header inline Markdown, PDF determinism, and genericity tests pass without regression.
+2. **Input Resolution (`resolve_input_paths`):**
+   - Single explicit `.md` file → `is_batch_mode == False`, 1 file.
+   - Multiple explicit files → `is_batch_mode == True`, deterministic order.
+   - Quoted single-level wildcard (`"applications/*.md"`) and recursive wildcard (`"docs/**/*.md"`) → `is_batch_mode == True`, sorted regular files only, even when matching 1 file; 0 matches → `ValidationError` (`"no Markdown files matched pattern: ..."`), exit `2`, zero files written.
+   - Directory path (`applications/`, multiple directories `dir1/ dir2/`, mixed `applications/ extra.md`) → `is_batch_mode == True`, non-recursive direct children only, ignores hidden files (`.hidden.md`), ignores non-`.md` files, accepts case-insensitive `.MD`/`.md`, sorted deterministically by filename; directory with 0 `.md` files → `ValidationError` (`"<dir>: no Markdown (.md) files found in directory"`), exit `2`, zero files written.
+   - Deduplicates identical resolved paths (`applications/ applications/cv.md`) while preserving deterministic first-seen order.
+   - Non-existent trailing-slash directory (`missing_dir/`) → `ValidationError`, exit `2`, zero files written.
+3. **Output Routing (`--out` and `--out-dir`):**
+   - Single explicit file + no `--out`/`--out-dir` → exact `v0.2.2` behavior (`config.output` or `<cwd>/<stem>.{html,pdf}`).
+   - Single explicit file + `--out existing_dir` OR `--out new_dir/` (trailing `/` or `\`) OR `--out-dir new_dir` → writes `<dir>/<stem>.html` (+ `.pdf`), auto-creating directory if needed.
+   - Single explicit file + `--out custom.pdf` → exact `v0.2.2` file behavior.
+   - Batch mode (directory, wildcard, or 2+ files) + no `--out`/`--out-dir` → writes each document into **its own source folder** (`<input.parent>/<input.stem>.{html,pdf}`), overriding any `config.output` in a shared `--config` (e.g., `examples/variant.yaml`)!
+   - Batch mode + `--out exported` (no extension), `--out exported/` (trailing slash), `--out <existing_dir>`, or `--out-dir exported` → auto-creates folder and writes `<folder>/<input.stem>.{html,pdf}` for every document.
+   - Batch mode + `--out combined.pdf` or `--out page.html` or `--out existing_file` → fails cleanly with `ValidationError` (`"--out must be a folder path (not a file like '...') when converting multiple inputs or a directory"`), exit `2`, zero files written.
+   - `--out` combined with `--out-dir` (single or batch) → `ValidationError`, exit `2`, zero files written.
+   - `--out-dir <existing_file>` → `ValidationError`, exit `2`, zero files written.
+4. **Shared Batch Engine & CLI Batch Execution (`pdf`, `html-only`, `check`):**
+   - Batch PDF mode writes `.html` + `.pdf` for all valid inputs, reports per-file page counts, prints `Batch summary: <succeeded>/<total> rendered (<total_pages> total <page|pages>), <warnings> warning(s), <failed> failure(s).`, and exits `0`.
+   - Batch `--html-only` writes `.html` only, prints HTML-only batch summary, and exits `0`.
+   - Batch `--check` validates all inputs, writes zero files, prints check batch summary, and exits `0`.
+   - Shared `--config` that is missing, malformed YAML/JSON, or has an unknown key fails cleanly once in batch CLI mode with exit `2` and zero files written.
+5. **Continue-on-Error, Collisions, Warnings & Aggregate Exit Codes:**
+   - `[valid1.md, malformed.md, valid2.md]` renders `valid1.md` and `valid2.md`, reports `malformed.md:<line>: ...` to `stderr`, writes zero files for `malformed.md`, prints summary with `2/3 rendered ... 1 failure(s)`, and exits `2`.
+   - `[valid1.md, broken_template_or_weasyprint_doc.md, valid2.md]` renders `valid1.md` and `valid2.md`, reports `RenderError` to `stderr`, writes zero files for the failing doc, and exits `3`.
+   - Batch with both a `ValidationError` (2) and a `RenderError` (3) returns aggregate exit code `3`.
+   - Duplicate output-path collision (`dir1/cv.md` and `dir2/cv.md` into `--out out/`) renders `dir1/cv.md` intact, fails `dir2/cv.md` cleanly with collision `ValidationError` (exit `2`) without overwriting `dir1/cv.md`'s outputs, and continues any remaining jobs; a failed first job never falsely blocks a second job.
+   - Page-target warnings (`item.warning` → `stdout`) AND `pagination_warnings` (→ `stderr`) are both surfaced and counted in `BatchSummary.warnings`, while exit code remains `0` when all documents succeed.
+6. **Direct `run_batch(...)` API Parity (Stage 4 TUI Readiness):**
+   - Direct Python calls to `run_batch([BatchJob(...), BatchJob(...)])` verify independent per-job `config_path`, `cli_overrides`, `out_dir`, `use_source_dir`, warning fields, and byte-identical PDF output compared to equivalent CLI invocations.
+7. **Documentation & Genericity Verification:**
+   - `README.md` (including `Changing Fonts via CLI`, cross-machine install options, and new Batch Conversion guide + shared config `template:` tip), `FAQ.md`, and `tests/test_genericity_and_docs.py` pass with zero regressions.
+
+---
+
+## 9. Future MVP Roadmap (High-Level Placeholder Only)
 
 > MVP 4 will be designed and spec'd only after MVP 3 (`v0.3.0`) is verified and released.
 
-- **MVP 4 (`v0.4.0` — Stage 4: Textual TUI, Batch Queue & Cross-Platform Packaging):**
-  Build the interactive Textual TUI (`cv2pdf --tui` and no-arg launch) powered directly by the shared `pipeline.py` (`check_document`, `render_document_html`, `render_document_pdf`, `run_batch`) with single-file and multi-file batch queue workflows, automated Textual Pilot CLI-vs-TUI parity tests (Scenario 11), cross-platform distribution packaging (`dist/`, wheel/sdist/portable zip, launchers), full documentation, and final release.
+- **MVP 4 (`v0.4.0` — Interactive Textual TUI & TUI Batch Queue):**
+  Build the interactive Textual TUI (`cv2pdf --tui`) powered directly by the shared `pipeline.py` (`resolve_input_paths`, `check_document`, `render_document_html`, `render_document_pdf`, `run_batch`) with single-file and multi-file batch queue workflows and automated CLI-vs-TUI parity tests. Optional WeasyPrint fallback backend remains available as a later stage if/when a template requires CSS3 features beyond PyMuPDF.
+
+---
+
+Handoff to Coder to implement MVP 3 (v0.3.0 — Quick Batch Handling).

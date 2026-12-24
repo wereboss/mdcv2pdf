@@ -21,7 +21,7 @@ class BuildPyWithTemplates(_build_py):
 
 setup(
     name="mdcv2pdf",
-    version="0.2.2",
+    version="0.3.0",
     description="Offline Markdown CV and Cover Letter to PDF converter via configurable HTML templates",
     package_dir={"": "src"},
     packages=find_packages(where="src"),

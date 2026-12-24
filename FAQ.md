@@ -67,6 +67,18 @@ Every `Section` exposes `section.grouped_blocks`, pairing each `Entry` with its 
 ### 15. Can I use inline Markdown (italics, bold, links) in my headline or contact lines?
 Yes. Document headlines and contact lines are parsed through the same single-pass inline Markdown tokenizer as bullets and prose (`*italic*`, `**bold**`, `***bold italic***`, `` `code` ``, and `[label](url)` with `http://`, `https://`, `mailto:`, or relative paths). Unclosed markers or unsafe URL schemes (such as `javascript:`) fail validation with the exact 1-indexed physical `file:line` number and exit code `2`.
 
+### 16. How does batch output routing work (`--out` vs `--out-dir` vs default source folder)?
+- **Default in batch mode:** When converting a directory (`cv2pdf applications/`), a quoted wildcard (`cv2pdf "applications/*.md"`), or multiple explicit files (`cv2pdf dir1/a.md dir2/b.md`) without `--out` or `--out-dir`, every document writes `<input.parent>/<input.stem>.{html,pdf}` right beside its source `.md` file—overriding any single-file `output:` key from frontmatter or a shared `--config` so batch outputs never overwrite each other.
+- **Routing all outputs into one folder:** Pass `--out exported/`, `--out exported`, or `--out-dir exported` (the destination folder is created automatically). `--out` and `--out-dir` are mutually exclusive (using both exits with code `2`).
+- **Why is `--out combined.pdf` rejected in batch mode?** Batch conversion emits one `.html` and one `.pdf` per Markdown document rather than merging documents into one PDF. Passing a file path (`.pdf`, `.html`, `.htm`, or an existing regular file) to `--out` in batch mode fails cleanly with exit code `2` and zero files written.
+
+### 17. `output path '<path>' collides with '<earlier>'` during a batch run
+When multiple inputs from different directories share the same filename stem (for example `dir1/cv.md` and `dir2/cv.md`) and are routed into one shared destination folder (`--out exported/`), both would write `exported/cv.pdf` and `exported/cv.html`. To protect your files, the first document renders and writes normally, the colliding document fails cleanly with exit code `2` without overwriting the earlier file, and remaining non-colliding documents continue. Give the source files distinct names, use separate output folders, or omit `--out`/`--out-dir` to write each document into its own source folder.
+
+### 18. How do I mix CVs and cover letters in one batch with a shared `--config`—and why did an unquoted glob matching 1 file behave like single-file mode?
+- **Mixing templates with a shared `--config`:** In the 5-layer cascade, `--config` takes precedence over document YAML frontmatter. When batch-converting a folder containing both CVs (`template: modern` in frontmatter) and cover letters (`template: letter` in frontmatter), **omit `template:` from the shared `--config` file** so every document keeps its own frontmatter template while sharing typography, margins, accent colour, and print furniture.
+- **Shell-expanded single-match globs vs quoted globs/folders:** On Linux/macOS shells, unquoted `cv2pdf applications/*.md` is expanded by the shell before `cv2pdf` runs. If `applications/` contains only one `.md` file, the shell passes a single explicit file path (`cv2pdf applications/cv.md`), so `cv2pdf` treats it as single-file mode. Quote the pattern (`cv2pdf "applications/*.md"`) or pass the directory (`cv2pdf applications/`) to guarantee batch mode even when only one `.md` file is present.
+
 ---
 
 ## Testing Procedures
@@ -97,9 +109,9 @@ pytest tests/test_pdf_renderer.py -v
 
 ---
 
-## Current MVP Limitations (MVP 2 — Stage 2: PyMuPDF Offline PDF Rendering)
+## Current MVP Limitations (MVP 3 — Stage 3: Quick Batch Handling)
 
-MVP 2 completes **Stage 2 (PyMuPDF Offline PDF)** of the progressive rendering plan (Stage 1 HTML First and Stage 2 PyMuPDF PDF are fully operational):
+MVP 3 (`v0.3.0`) completes **Stage 1 (HTML First)**, **Stage 2 (PyMuPDF Offline PDF Rendering, Pagination Polish & Standalone Packaging)**, and **Stage 3 (Quick Batch Handling: Wildcards, Folders & Folder Output Routing)**:
 
-- **Optional Fallback Backend & Batch CLI (Stage 3 / MVP 3):** Optional WeasyPrint fallback rendering (`pdf_backend: weasyprint`) and CLI multi-file batch mode (`--out-dir`) are scheduled for MVP 3.
-- **Interactive TUI & Distribution Packaging (Stage 4 / MVP 4):** Passing `--tui` exits with code `2` explaining that the interactive Textual TUI, multi-file batch queue, and cross-platform `dist/` packages are scheduled for MVP 4.
+- **Optional Fallback Backend (`pdf_backend: weasyprint`):** Optional WeasyPrint fallback rendering remains deferred unless a future template requires CSS3 features beyond PyMuPDF; templates declaring `pdf_backend: weasyprint` exit cleanly with code `3`, while `--check` and `--html-only` remain available.
+- **Interactive TUI (Stage 4 / MVP 4):** Passing `--tui` exits with code `2` explaining that the interactive Textual TUI and TUI batch queue (powered by the shared `pipeline.py` batch engine) are scheduled for MVP 4.

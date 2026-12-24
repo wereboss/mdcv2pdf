@@ -1,5 +1,69 @@
 # Release Notes — `mdcv2pdf` (`cv2pdf`)
 
+## v0.3.0 — MVP 3 (Quick Batch Handling: Wildcards, Folders & Folder Output Routing)
+
+**Release Date:** 2026-12-24  
+**Tag:** `v0.3.0`  
+**Verification:** 312 automated `pytest` tests passing (zero failures, zero skipped)
+
+### Highlights & New Capabilities
+- **Flexible Batch Input Resolution (`resolve_input_paths`, `ResolvedInputs` in `src/mdcv2pdf/pipeline.py`):**
+  - `cv2pdf` now accepts 1 or more positional `INPUT` arguments: single `.md` files, multiple explicit files, shell-expanded or quoted single-level (`"applications/*.md"`) and recursive (`"docs/**/*.md"`) wildcards, directory paths (`applications/`, `dir1/ dir2/`), and mixed combinations (`applications/ extra.md`).
+  - Non-recursive directory scanning picks up non-hidden case-insensitive `.md` files sorted deterministically; literal directories and filenames containing glob metacharacters (`[`, `?`) are checked before glob expansion; identical resolved paths are deduplicated preserving first-seen order; empty directories and unmatched globs fail cleanly with exit code `2` and zero files written.
+- **Intuitive Output Routing (`--out` & `--out-dir`):**
+  - **Batch default source-folder routing:** When running in batch mode (directories, wildcards, or 2+ files) with no `--out` / `--out-dir`, every document writes `<input.parent>/<input.stem>.{html,pdf}` right beside its source `.md` file—overriding any single-file `output:` key in frontmatter or a shared `--config` so batch outputs never collide.
+  - **Folder routing (`--out <folder>` / `--out-dir <folder>`):** Both single-file and batch invocations can route outputs into a destination folder (auto-created on write). Batch mode rejects explicit file paths like `--out combined.pdf` with exit code `2` and zero files written; `--out` and `--out-dir` are mutually exclusive.
+- **Shared Batch Engine (`BatchJob`, `BatchItemResult`, `BatchSummary`, `run_batch` in `src/mdcv2pdf/pipeline.py`):**
+  - Supports `"check"`, `"html"`, and `"pdf"` modes with zero double-parsing, continue-on-error per-document isolation, post-write duplicate output-path collision protection (protecting earlier rendered files while failing only the colliding job), full `page_count_target` warning and PyMuPDF `pagination_warnings` surfacing & tallying, shared `--config` pre-validation in CLI batch mode, concise `Batch summary: ...` output, and aggregate exit codes (`0` / `2` / `3`).
+  - Designed directly for Stage 4 Textual TUI batch queue parity while keeping 100% backward compatibility with all `v0.2.2` single-file CLI workflows and zero new runtime dependencies.
+
+### Installing or Upgrading on Another Machine
+
+#### Option 1 — One-Line Global CLI via `pipx` (Recommended)
+```bash
+# Fresh install or upgrade from the v0.3.0 release wheel
+pipx install --force https://github.com/wereboss/mdcv2pdf/releases/download/v0.3.0/mdcv2pdf-0.3.0-py3-none-any.whl
+
+# Or install/upgrade directly from the GitHub tag
+pipx install --force git+https://github.com/wereboss/mdcv2pdf.git@v0.3.0
+```
+
+#### Option 2 — Standard Python Virtual Environment (`pip`)
+```bash
+python3 -m venv ~/.venvs/mdcv2pdf
+source ~/.venvs/mdcv2pdf/bin/activate   # fish: source ~/.venvs/mdcv2pdf/bin/activate.fish
+pip install --upgrade https://github.com/wereboss/mdcv2pdf/releases/download/v0.3.0/mdcv2pdf-0.3.0-py3-none-any.whl
+cv2pdf --version
+cv2pdf --list-templates
+```
+
+#### Option 3 — Portable ZIP Archive (`mdcv2pdf-0.3.0-portable.zip`)
+- **Linux / macOS:** Unzip and run `./install.sh` (installs `.venv` and links `~/.local/bin/cv2pdf`), or run `./launch.sh --list-templates`.
+- **Windows:** Unzip and run `.\launch.ps1 --list-templates` (PowerShell) or `launch.bat --list-templates` (Command Prompt).
+
+### Quick Batch Examples
+```bash
+# Convert every .md file in a folder (outputs written into applications/)
+cv2pdf applications/
+
+# Route all outputs from a folder or wildcard into a single destination folder
+cv2pdf applications/ --out exported/
+cv2pdf "docs/**/*.md" --out-dir exported
+
+# Validate a batch without writing files
+cv2pdf applications/ --check
+```
+
+### Release Assets & SHA-256 Checksums (`v0.3.0`)
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `mdcv2pdf-0.3.0-portable.zip` | 72,087 | `7a434b6443b8b345ce7b3e5eff7a0d7eebd703e821abfa3b1aa876c918c9c6a9` |
+| `mdcv2pdf-0.3.0-py3-none-any.whl` | 53,473 | `2849182d358895ed49b3acd8596666a317f1875ee4965d9b3b0f237e87753744` |
+| `mdcv2pdf-0.3.0.tar.gz` | 61,262 | `94ef9544148e478b4fdadde3403f36d66956e6c405fc425f149950883e77840a` |
+
+---
+
 ## v0.2.2 — Standalone Cross-Machine Installable Release
 
 **Release Date:** 2026-12-23  
